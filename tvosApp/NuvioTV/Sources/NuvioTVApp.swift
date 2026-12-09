@@ -1448,8 +1448,11 @@ struct ContentView: View {
             isLeavingDetailsForHome = true
             DispatchQueue.main.async {
                 defer { isLeavingDetailsForHome = false }
-                guard case .details = activeScreen else { return }
-                fadeOutDetails()
+                // A person's page opened from Search leaves the same way.
+                switch activeScreen {
+                case .details, .personBrowse: fadeOutDetails()
+                default: return
+                }
             }
             return
         }
@@ -1494,6 +1497,20 @@ struct ContentView: View {
         default:
             openDetailsRoot(id: id, type: type)
         }
+    }
+
+    /// Opens a person's page as a fresh navigation, as `openDetailsRoot`: back from it
+    /// returns to the tab it was opened from.
+    private func openPersonRoot(_ person: TmdbPersonMetadata) {
+        TVHomeDebugTrace.log("person.open.root name=\(person.name)")
+        detailsBackStack.removeAll()
+        pendingDetailsFocusRequest = nil
+        pendingDetailsPlaybackRequestID = nil
+        detailsCollectionContext = nil
+        detailsFocusEpisode = nil
+        detailsLibraryWatchedContext = nil
+        detailsReturnDestination = .main
+        activeScreen = .personBrowse(person)
     }
 
     /// Opens Details as a fresh navigation (Home, search, a card menu, a deep
@@ -3526,6 +3543,11 @@ struct ContentView: View {
                         id: contentId, type: contentType,
                         collectionContext: collectionContext(id: contentId, type: contentType, folder: selectedCollectionFolder)
                     )
+                }
+            },
+            onNavigateToPerson: { person in
+                withAnimation(.easeInOut(duration: 0.28)) {
+                    openPersonRoot(person)
                 }
             },
             onNavigateToLibraryDetails: { contentId, contentType, watchedContext in
@@ -5877,6 +5899,8 @@ private struct TVMainTabView: View {
     let onSignIn: () -> Void
     let onSignOut: () -> Void
     let onNavigateToDetails: (String, String) -> Void
+    /// Opens a person's page (search's People filter).
+    var onNavigateToPerson: (TmdbPersonMetadata) -> Void = { _ in }
     var onNavigateToLibraryDetails: ((String, String, LibraryWatchedContext) -> Void)? = nil
     let onPlayTitle: (String, String) -> Void
     let onRequestAccountRefresh: (Bool) -> Void
@@ -6007,7 +6031,8 @@ private struct TVMainTabView: View {
                 viewModel: searchViewModel,
                 showDiscover: discoverLocation == "Search",
                 onContentClick: onNavigateToDetails,
-                onLongPress: onLongPressCard
+                onLongPress: onLongPressCard,
+                onPersonClick: onNavigateToPerson
             )
         } else if searchStyle == "Grid" && !useTopNavigation {
             // Grid hides the tab bar for its side-by-side keyboard. With the native top bar
@@ -6021,7 +6046,8 @@ private struct TVMainTabView: View {
                 detailsDidDisappearGeneration: detailsDidDisappearGeneration,
                 isActive: selectedTab == .search,
                 onContentClick: onNavigateToDetails,
-                onLongPress: onLongPressCard
+                onLongPress: onLongPressCard,
+                onPersonClick: onNavigateToPerson
             )
         } else if searchStyle == "Native" || searchStyle == "Grid" {
             NativeSearchView(
@@ -6032,7 +6058,8 @@ private struct TVMainTabView: View {
                 detailsDidDisappearGeneration: detailsDidDisappearGeneration,
                 isActive: selectedTab == .search,
                 onContentClick: onNavigateToDetails,
-                onLongPress: onLongPressCard
+                onLongPress: onLongPressCard,
+                onPersonClick: onNavigateToPerson
             )
         } else {
             NetflixSearchView(
@@ -6042,7 +6069,8 @@ private struct TVMainTabView: View {
                 detailsDidDisappearGeneration: detailsDidDisappearGeneration,
                 isActive: selectedTab == .search,
                 onContentClick: onNavigateToDetails,
-                onLongPress: onLongPressCard
+                onLongPress: onLongPressCard,
+                onPersonClick: onNavigateToPerson
             )
         }
     }

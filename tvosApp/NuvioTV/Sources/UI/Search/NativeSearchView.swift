@@ -249,6 +249,8 @@ struct NativeSearchView: View {
     let isActive: Bool
     let onContentClick: (String, String) -> Void
     var onLongPress: ((NuvioMeta) -> Void)? = nil
+    /// A person picked in the People filter.
+    var onPersonClick: (TmdbPersonMetadata) -> Void = { _ in }
 
     @AppStorage("nuvio.keyboard.detectedLayout") private var detectedKeyboardMode: TVOSKeyboardLayoutMode = .linear
     @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
@@ -259,6 +261,8 @@ struct NativeSearchView: View {
     @FocusState private var clearRecentFocused: Bool
     @State private var lastFocusedResultID: String?
     @State private var shouldRestoreResultFocus = false
+    /// The All filter's people row shows people, so Up from the first poster row goes to it.
+    @State private var hasPeopleRow = false
     @State private var restoreArmTask: Task<Void, Never>?
     @State private var overlayRestoreResultID: String?
     @State private var overlayRestoreGeneration = 0
@@ -303,7 +307,8 @@ struct NativeSearchView: View {
         detailsDidDisappearGeneration: UInt = 0,
         isActive: Bool = true,
         onContentClick: @escaping (String, String) -> Void,
-        onLongPress: ((NuvioMeta) -> Void)? = nil
+        onLongPress: ((NuvioMeta) -> Void)? = nil,
+        onPersonClick: @escaping (TmdbPersonMetadata) -> Void = { _ in }
     ) {
         _viewModel = StateObject(wrappedValue: viewModel)
         self.showDiscover = showDiscover
@@ -313,6 +318,7 @@ struct NativeSearchView: View {
         self.isActive = isActive
         self.onContentClick = onContentClick
         self.onLongPress = onLongPress
+        self.onPersonClick = onPersonClick
     }
 
     var body: some View {
@@ -613,7 +619,8 @@ struct NativeSearchView: View {
     }
 
     private func transferFilterFocusToGridResults() {
-        guard effectiveLayoutMode == .grid,
+        guard !isShowingPeople,
+              effectiveLayoutMode == .grid,
               isEnabled,
               !isFullScreenOverlayPresented,
               overlayRestoreResultID == nil,
@@ -676,8 +683,14 @@ struct NativeSearchView: View {
             suppressOverlayDismissalExit = false
             return
         }
-        returnToResultsTop()
         clearRecentFocused = false
+        if isShowingPeople {
+            searchPresented = false
+            focusedResultID = nil
+            focusedFilterID = "type:\(SearchContentType.people.rawValue)"
+            return
+        }
+        returnToResultsTop()
     }
 
     private func restoreOverlayFocus(to target: String, generation: Int) {
@@ -875,13 +888,13 @@ struct NativeSearchView: View {
 
             Spacer()
 
-            if viewModel.isLoading && !visibleResults.isEmpty {
+            if !isShowingPeople && viewModel.isLoading && !visibleResults.isEmpty {
                 ProgressView()
                     .scaleEffect(0.85)
                     .tint(.white.opacity(0.6))
             }
 
-            if !visibleResults.isEmpty {
+            if !isShowingPeople && !visibleResults.isEmpty {
                 Text(resultsCountLabel)
                     .font(.system(size: 22, weight: .medium))
                     .foregroundColor(.white.opacity(0.5))
@@ -907,6 +920,32 @@ struct NativeSearchView: View {
     }
 
     // MARK: - Results
+
+    private var isShowingPeople: Bool { viewModel.selectedType == .people }
+
+    private var showsPeopleRow: Bool { viewModel.selectedType == .all }
+
+    private func collapseKeyboardForPeople(isGridMode: Bool) {
+        focusedFilterID = nil
+        guard !isGridMode, searchPresented else { return }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            searchPresented = false
+        }
+    }
+
+    private func openPerson(_ person: TmdbPersonMetadata) {
+        // Put back on this person after their page closes, as a title is.
+        let focusID = SearchPeopleRow.focusID(for: person)
+        clearOverlayRestoreLeftPressState()
+        overlayRestoreGeneration &+= 1
+        overlayFocusRestoreStartedGeneration = nil
+        overlayFocusRestorationActive = true
+        suppressOverlayDismissalExit = true
+        overlayRestoreResultID = focusID
+        lastFocusedResultID = focusID
+        viewModel.commitCurrentSearch()
+        onPersonClick(person)
+    }
 
     private var visibleResults: [NuvioMeta] {
         resultsMemo.update(viewModel.results, revision: viewModel.resultsRevision, hideUnreleased: hideUnreleased)
@@ -940,7 +979,16 @@ struct NativeSearchView: View {
 
     @ViewBuilder
     private func resultsContainer(isGridMode: Bool) -> some View {
-        if isShowingBlockingLoading {
+        if isShowingPeople {
+            SearchPeopleResults(
+                query: viewModel.searchText,
+                focus: $focusedResultID,
+                onCardFocus: { collapseKeyboardForPeople(isGridMode: isGridMode) },
+                onSelect: openPerson
+            )
+            .padding(.horizontal, NativeSearchGridMetrics.gridContentInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if isShowingBlockingLoading {
             centeredState {
                 ProgressView()
                     .scaleEffect(1.6)
@@ -988,6 +1036,19 @@ struct NativeSearchView: View {
                     .frame(height: 1)
                     .id("native-search-results-top")
 
+                if showsPeopleRow {
+                    SearchPeopleRow(
+                        query: viewModel.searchText,
+                        focus: $focusedResultID,
+                        onAvailabilityChange: { hasPeopleRow = $0 },
+                        onCardFocus: { collapseKeyboardForPeople(isGridMode: isGridMode) },
+                        onMoveUp: { if !isGridMode { transferFirstRowFocusToKeyboard() } },
+                        onSelect: openPerson
+                    )
+                    .padding(.top, 16)
+                    .padding(.horizontal, NativeSearchGridMetrics.gridContentInset)
+                }
+
                 LazyVGrid(columns: cols, alignment: .leading, spacing: NativeSearchGridMetrics.linearPosterGap) {
                     ForEach(Array(visibleResults.enumerated()), id: \.element.id) { index, item in
                         PosterGridCard(
@@ -1006,7 +1067,8 @@ struct NativeSearchView: View {
                                         transferFocusToGridKeyboard()
                                     }
                                 } else {
-                                    if index < colCount, direction == .up {
+                                    if index < colCount, direction == .up,
+                                       !(showsPeopleRow && hasPeopleRow) {
                                         transferFirstRowFocusToKeyboard()
                                     }
                                 }

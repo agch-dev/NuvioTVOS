@@ -24,6 +24,8 @@ struct SearchView: View {
     let showDiscover: Bool
     let onContentClick: (String, String) -> Void
     var onLongPress: ((NuvioMeta) -> Void)? = nil
+    /// A person picked in the People filter.
+    var onPersonClick: (TmdbPersonMetadata) -> Void = { _ in }
     @Environment(\.cardAppearance) private var cardAppearance
     private var cardSizeScale: CGFloat { cardAppearance.sizeScale }
 
@@ -50,11 +52,18 @@ struct SearchView: View {
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
 
-    init(viewModel: SearchViewModel, showDiscover: Bool = true, onContentClick: @escaping (String, String) -> Void, onLongPress: ((NuvioMeta) -> Void)? = nil) {
+    init(
+        viewModel: SearchViewModel,
+        showDiscover: Bool = true,
+        onContentClick: @escaping (String, String) -> Void,
+        onLongPress: ((NuvioMeta) -> Void)? = nil,
+        onPersonClick: @escaping (TmdbPersonMetadata) -> Void = { _ in }
+    ) {
         _viewModel = StateObject(wrappedValue: viewModel)
         self.showDiscover = showDiscover
         self.onContentClick = onContentClick
         self.onLongPress = onLongPress
+        self.onPersonClick = onPersonClick
     }
 
     var body: some View {
@@ -245,13 +254,13 @@ struct SearchView: View {
 
                 Spacer()
 
-                if viewModel.isLoading && !visibleResults.isEmpty {
+                if viewModel.selectedType != .people && viewModel.isLoading && !visibleResults.isEmpty {
                     ProgressView()
                         .scaleEffect(0.85)
                         .tint(.white.opacity(0.6))
                 }
 
-                if !visibleResults.isEmpty {
+                if viewModel.selectedType != .people && !visibleResults.isEmpty {
                     Text(resultsCountLabel)
                         .font(.system(size: 22, weight: .medium))
                         .foregroundColor(.white.opacity(0.5))
@@ -273,7 +282,10 @@ struct SearchView: View {
 
     @ViewBuilder
     private var resultsContainer: some View {
-        if isShowingBlockingLoading {
+        if viewModel.selectedType == .people {
+            SearchPeopleResults(query: viewModel.searchText, focus: $focusedResultID, onSelect: openPerson)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if isShowingBlockingLoading {
             centeredState {
                 ProgressView()
                     .scaleEffect(1.6)
@@ -305,8 +317,22 @@ struct SearchView: View {
         return L10n.format("tvos_search_result_count_other", fallback: "%d results", count)
     }
 
+    private func openPerson(_ person: TmdbPersonMetadata) {
+        // Put back on this person after their page closes, as a title is.
+        let focusID = SearchPeopleRow.focusID(for: person)
+        overlayRestoreResultID = focusID
+        lastFocusedResultID = focusID
+        viewModel.commitCurrentSearch()
+        onPersonClick(person)
+    }
+
     private var resultsGrid: some View {
         ScrollView {
+            if viewModel.selectedType == .all {
+                SearchPeopleRow(query: viewModel.searchText, focus: $focusedResultID, onSelect: openPerson)
+                    .padding(.top, 16)
+                    .padding(.horizontal, SearchGridMetrics.gridContentInset)
+            }
             LazyVGrid(columns: gridColumns, alignment: .leading, spacing: SearchGridMetrics.posterGap) {
                 ForEach(visibleResults) { item in
                     PosterGridCard(
