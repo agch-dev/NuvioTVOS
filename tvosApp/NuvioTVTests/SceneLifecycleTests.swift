@@ -137,6 +137,64 @@ private actor StartupCallbackGate {
 
 @MainActor
 final class SceneLifecycleTests: XCTestCase {
+    func testStalledPausedCaptureIsReleasedByAnalysisTimeoutAndRetriedBoundedly() async throws {
+        let frameProvider = DelayedSceneFrameProvider()
+        let coordinator = SceneCoordinator(
+            frameProvider: frameProvider,
+            castProvider: EmptySceneCastProvider(),
+            frameAnalysisTimeout: 0.2
+        )
+        coordinator.updateContext(SceneContext(
+            canonicalId: "movie-stalled-capture",
+            mediaType: "movie",
+            title: "Stalled Capture",
+            timelineGeneration: 1
+        ))
+        coordinator.setPlaybackProviders(isPlaying: { false }, sourceTime: { 10 })
+
+        let retriedCapture = expectation(description: "a stalled paused capture is retried after the timeout")
+        frameProvider.onCapture = { count in
+            if count == 2 { retriedCapture.fulfill() }
+        }
+
+        coordinator.openPanel()
+        await fulfillment(of: [retriedCapture], timeout: 2)
+
+        // Paused retries stop after three timeouts: the original capture plus three retries.
+        try await Task.sleep(nanoseconds: 1_200_000_000)
+        XCTAssertEqual(frameProvider.captureCount, 4)
+
+        coordinator.closePanel()
+        for _ in 0..<frameProvider.captureCount { frameProvider.resumeNext(withFrame: false) }
+    }
+
+    func testStalledPlayingCaptureDoesNotBlockLaterSamples() async throws {
+        let frameProvider = DelayedSceneFrameProvider()
+        let coordinator = SceneCoordinator(
+            frameProvider: frameProvider,
+            castProvider: EmptySceneCastProvider(),
+            frameAnalysisTimeout: 0.2
+        )
+        coordinator.updateContext(SceneContext(
+            canonicalId: "movie-stalled-playing-capture",
+            mediaType: "movie",
+            title: "Stalled Playing Capture",
+            timelineGeneration: 1
+        ))
+        coordinator.setPlaybackProviders(isPlaying: { true }, sourceTime: { 10 })
+
+        let nextSample = expectation(description: "the next 1.5 s sample captures despite the stalled one")
+        frameProvider.onCapture = { count in
+            if count == 2 { nextSample.fulfill() }
+        }
+
+        coordinator.openPanel()
+        await fulfillment(of: [nextSample], timeout: 3)
+
+        coordinator.closePanel()
+        for _ in 0..<frameProvider.captureCount { frameProvider.resumeNext(withFrame: false) }
+    }
+
 
     @MainActor
     func testCoordinatorDispatchWitnessBelongsOnlyToCurrentGeneration() {
