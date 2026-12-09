@@ -57,6 +57,70 @@ final class PersonWatchHistoryRailTests: XCTestCase {
         XCTAssertEqual(rail?.items.map(\.name), ["Watched Movie"])
     }
 
+    // MARK: - Episodes the person is in
+
+    private let guest = ScenePersonDetail(
+        id: 2,
+        name: "Guest Star",
+        series: [
+            ScenePersonMediaCredit(tmdbId: 1416, title: "Grey's Anatomy", mediaType: "tv", character: "Nurse", episodeCount: 1, creditIDs: ["c1"])
+        ]
+    )
+
+    private func watchedEpisodes(_ count: Int) -> [WatchedStoreItem] {
+        let series = NuvioMeta(id: "tt0413573", name: "Grey's Anatomy", imdbId: "tt0413573", tmdbId: 1416, type: "series")
+        return (1...count).map { index in
+            WatchedStoreItem(meta: series, watchedAt: date(index), season: 1 + (index - 1) / 20, episode: 1 + (index - 1) % 20)
+        }
+    }
+
+    func testCountsOnlyTheWatchedEpisodesThePersonIsIn() throws {
+        let rail = try XCTUnwrap(PersonWatchHistoryRail.make(
+            from: guest,
+            watchedItems: watchedEpisodes(300),
+            appearances: [1416: ScenePersonEpisodeAppearances(episodes: ["2:5"])]
+        ))
+        XCTAssertEqual(rail.items.first?.caption, "Nurse  ·  1 ep.")
+    }
+
+    func testDropsASeriesWhenNoneOfThePersonsEpisodesWereWatched() {
+        let rail = PersonWatchHistoryRail.make(
+            from: guest,
+            watchedItems: watchedEpisodes(10),
+            appearances: [1416: ScenePersonEpisodeAppearances(episodes: ["9:1"])]
+        )
+        XCTAssertNil(rail)
+    }
+
+    func testCountsARegularsSeasonsCappedAtTheirEpisodes() throws {
+        let regular = ScenePersonDetail(
+            id: 3,
+            name: "Regular",
+            series: [ScenePersonMediaCredit(tmdbId: 1416, title: "Grey's Anatomy", mediaType: "tv", episodeCount: 25, creditIDs: ["c2"])]
+        )
+        // 60 watched: seasons 1–3. The person is a regular in seasons 2 and 3 (40 watched), credited in 25.
+        let rail = try XCTUnwrap(PersonWatchHistoryRail.make(
+            from: regular,
+            watchedItems: watchedEpisodes(60),
+            appearances: [1416: ScenePersonEpisodeAppearances(seasons: [2, 3])]
+        ))
+        XCTAssertEqual(rail.items.first?.caption, "25 ep.")
+    }
+
+    func testWithoutAppearancesTheCountIsCappedAtTheCreditedEpisodes() throws {
+        let rail = try XCTUnwrap(PersonWatchHistoryRail.make(from: guest, watchedItems: watchedEpisodes(300)))
+        XCTAssertEqual(rail.items.first?.caption, "Nurse  ·  1 ep.")
+    }
+
+    func testMergingRolesAddsEpisodesAndCredits() {
+        let first = ScenePersonMediaCredit(tmdbId: 1, title: "Show", mediaType: "tv", character: "A", episodeCount: 2, creditIDs: ["a"])
+        let second = ScenePersonMediaCredit(tmdbId: 1, title: "Show", mediaType: "tv", character: "B", episodeCount: 3, creditIDs: ["b"])
+        let merged = first.addingRole(of: second)
+        XCTAssertEqual(merged.episodeCount, 5)
+        XCTAssertEqual(merged.creditIDs, ["a", "b"])
+        XCTAssertEqual(merged.character, "A")
+    }
+
     func testNoRailWithoutWatchedCredits() {
         let other = NuvioMeta(id: "tt0000001", name: "Other", imdbId: "tt0000001", tmdbId: 999, type: "movie")
         XCTAssertNil(PersonWatchHistoryRail.make(from: detail, watchedItems: []))

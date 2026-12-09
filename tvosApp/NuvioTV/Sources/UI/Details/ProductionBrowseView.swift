@@ -477,10 +477,10 @@ struct PersonBrowseView: View {
 
     private var displayName: String { detail?.name ?? AniListPeople.name(for: person) ?? person.name }
 
-    private static func makeRails(from detail: ScenePersonDetail?) -> [TmdbNetworkBrowseRail] {
+    private static func makeRails(from detail: ScenePersonDetail?) async -> [TmdbNetworkBrowseRail] {
         guard let detail else { return [] }
         var list: [TmdbNetworkBrowseRail] = []
-        if let history = PersonWatchHistoryRail.make(from: detail, watchedItems: WatchedStore.visibleItems()) {
+        if let history = await PersonWatchHistoryRail.load(from: detail, watchedItems: WatchedStore.visibleItems()) {
             list.append(history)
         }
         if !detail.movies.isEmpty {
@@ -605,7 +605,7 @@ struct PersonBrowseView: View {
                 let provider = TmdbSceneCastProvider()
                 let loaded = await provider.fetchPersonDetail(for: person)
                 detail = loaded
-                rails = Self.makeRails(from: loaded)
+                rails = await Self.makeRails(from: loaded)
             }
             isLoading = false
             if focusedCardID == nil, let firstID = rails.first?.items.first?.focusID {

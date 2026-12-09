@@ -129,9 +129,11 @@ struct SceneDetailView: View {
             }
         }
         .task(id: detail?.id) {
-            historyRail = detail.flatMap {
-                PersonWatchHistoryRail.make(from: $0, watchedItems: WatchedStore.visibleItems())
+            guard let detail else {
+                historyRail = nil
+                return
             }
+            historyRail = await PersonWatchHistoryRail.load(from: detail, watchedItems: WatchedStore.visibleItems())
         }
     }
     
