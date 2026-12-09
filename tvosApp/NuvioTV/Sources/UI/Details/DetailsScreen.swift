@@ -4395,7 +4395,11 @@ enum StreamPickerListBuilder {
             selectionMode: selectionMode,
             subtitleLanguages: [],
             preferAV1Sources: preferAV1Sources,
-            capability: capability
+            capability: capability,
+            recommendedContext: sortOption == .recommended
+                ? recommendedContext(groups: groups, episodeTarget: episodeTarget,
+                                     preferAV1Sources: preferAV1Sources, capability: capability)
+                : nil
         )
     }
 
@@ -4409,7 +4413,8 @@ enum StreamPickerListBuilder {
         selectionMode: SelectionMode,
         subtitleLanguages: [String],
         preferAV1Sources: Bool? = nil,
-        capability: AppleTVCapability = .current
+        capability: AppleTVCapability = .current,
+        recommendedContext: RecommendedStreamScore.Context? = nil
     ) -> [NuvioStream] {
         return tiers.flatMap { tier in
             let playable = SmartPlaybackSelector.playableStreams(
@@ -4428,7 +4433,8 @@ enum StreamPickerListBuilder {
                 preserveAddonStreams: preserveAddonStreams,
                 subtitleLanguages: sortOption == .quality || sortOption == .recommended ? subtitleLanguages : [],
                 preferAV1Sources: preferAV1Sources,
-                capability: capability
+                capability: capability,
+                recommendedContext: recommendedContext
             )
         }
     }
@@ -4464,7 +4470,11 @@ enum StreamPickerListBuilder {
             selectionMode: .automatic,
             subtitleLanguages: subtitleLanguages,
             preferAV1Sources: preferAV1Sources,
-            capability: capability
+            capability: capability,
+            recommendedContext: sortOption == .recommended
+                ? recommendedContext(groups: groups, episodeTarget: episodeTarget,
+                                     preferAV1Sources: preferAV1Sources, capability: capability)
+                : nil
         )
         var result = displayed.filter { $0.unavailabilityReason == nil && !$0.isNotPlayable }
 
@@ -4488,6 +4498,40 @@ enum StreamPickerListBuilder {
     /// Add-on names of the library groups in `groups`.
     static func ownedLibraryNames(in groups: [AddonStreamGroup]) -> Set<String> {
         Set(groups.filter { ownedLibraryAddonIds.contains($0.addonId) }.map(\.displayName))
+    }
+
+    /// The viewer's primary then secondary audio language, as canonical names.
+    /// Original and None give no language to weigh.
+    static func recommendedAudioLanguages(store: UserDefaults) -> [String] {
+        let primary = SubtitleLanguagePreferences.preferredAudioLanguage(defaults: store)
+        let secondary = SubtitleLanguagePreferences.preferredSecondaryAudioLanguage(defaults: store)
+        var result: [String] = []
+        for language in [primary, secondary] {
+            guard let canonical = ExternalAudioSourceRanker.canonicalLanguage(for: language),
+                  !result.contains(canonical) else { continue }
+            result.append(canonical)
+        }
+        return result
+    }
+
+    /// What Nuvio Recommended weighs for this list: the viewer's settings, their
+    /// own libraries among `groups`, and whether it is an episode.
+    static func recommendedContext(
+        groups: [AddonStreamGroup],
+        episodeTarget: StreamEpisodeTarget?,
+        preferAV1Sources: Bool?,
+        capability: AppleTVCapability,
+        store: UserDefaults = ProfileSettings.current
+    ) -> RecommendedStreamScore.Context {
+        RecommendedStreamScore.Context(
+            resolutionPreference: .configured(in: store),
+            ownedLibraries: ownedLibraryNames(in: groups),
+            isEpisode: episodeTarget != nil,
+            audioLanguages: recommendedAudioLanguages(store: store),
+            preferHardwareDecode: store.object(forKey: SettingsKey.preferHardwareDecodedStreams) as? Bool ?? true,
+            preferAV1: capability.shouldPreferAV1Sources(preferenceOverride: preferAV1Sources),
+            capability: capability
+        )
     }
 
     private static func episodeTiers(
@@ -4603,7 +4647,8 @@ enum StreamPickerListBuilder {
         preserveAddonStreams: Bool = false,
         subtitleLanguages: [String] = [],
         preferAV1Sources: Bool? = nil,
-        capability: AppleTVCapability = .current
+        capability: AppleTVCapability = .current,
+        recommendedContext: RecommendedStreamScore.Context? = nil
     ) -> [NuvioStream] {
         if preserveAddonStreams && option == .default {
             return streams
@@ -4619,7 +4664,8 @@ enum StreamPickerListBuilder {
                 preserveAddonStreams: preserveAddonStreams,
                 subtitleLanguages: subtitleLanguages,
                 preferAV1Sources: preferAV1Sources,
-                capability: capability
+                capability: capability,
+                recommendedContext: recommendedContext
             )
             var result = sortedPlayable
             for item in actionItemIndices {
@@ -4634,7 +4680,8 @@ enum StreamPickerListBuilder {
             preserveAddonStreams: preserveAddonStreams,
             subtitleLanguages: subtitleLanguages,
             preferAV1Sources: preferAV1Sources,
-            capability: capability
+            capability: capability,
+            recommendedContext: recommendedContext
         )
     }
 
@@ -4644,7 +4691,8 @@ enum StreamPickerListBuilder {
         preserveAddonStreams: Bool = false,
         subtitleLanguages: [String] = [],
         preferAV1Sources: Bool? = nil,
-        capability: AppleTVCapability = .current
+        capability: AppleTVCapability = .current,
+        recommendedContext: RecommendedStreamScore.Context? = nil
     ) -> [NuvioStream] {
         // Parse sort facts once per stream, not on every O(n log n) comparison.
         // Keep mode-specific work out of modes that do not use it.
@@ -4652,14 +4700,11 @@ enum StreamPickerListBuilder {
         let needsResolution = !preserveAddonStreams || option == .quality || option == .default || option == .recommended
         let needsHardwareCheck = option == .quality && !capability.supportsAV1HardwareDecode
             && (ProfileSettings.current.object(forKey: SettingsKey.preferHardwareDecodedStreams) as? Bool ?? true)
-        let preferRecommendedHardware = option == .recommended
-            && (ProfileSettings.current.object(forKey: SettingsKey.preferHardwareDecodedStreams) as? Bool ?? true)
         let entries = streams.enumerated().map { entry in
             let stream = entry.element
             let resolutionValue = needsResolution ? resolution(for: stream) : 0
-            let needsTags = option == .recommended || (effectivePreferAV1 && option == .quality)
+            let needsTags = effectivePreferAV1 && option == .quality
             let tags = needsTags ? StreamQualityTags.parse(stream: stream) : StreamQualityTags()
-            let hasKnownCodec = tags.isAV1 || tags.isHEVC || tags.isAVC
             let isBad = (!preserveAddonStreams || option == .default || option == .recommended)
                 && (SmartPlaybackSelector.isLowQualityOrTicketStream(stream) || resolutionValue == 0)
             return (
@@ -4668,12 +4713,8 @@ enum StreamPickerListBuilder {
                 resolution: resolutionValue,
                 isBad: isBad,
                 isAV1: effectivePreferAV1 && tags.isAV1,
-                quality: option == .quality || option == .recommended ? streamQuality(for: stream) : DebridStreamQuality.unknown,
-                size: option == .quality || option == .size || option == .recommended ? sizeBytes(for: stream) : 0,
-                recommendedTags: tags,
-                recommendedHardware: hasKnownCodec ? (tags.isHardwareAccelerated(on: capability) ? 1 : -1) : 0,
-                recommendedCached: option == .recommended && stream.isLikelyCached,
-                recommendedAudio: option == .recommended ? recommendedAudioRank(for: stream) : 0,
+                quality: option == .quality ? streamQuality(for: stream) : DebridStreamQuality.unknown,
+                size: option == .quality || option == .size ? sizeBytes(for: stream) : 0,
                 hardwareAccelerated: needsHardwareCheck && resolutionValue >= 2160
                     ? StreamQualityTags.parse(stream: stream).isHardwareAccelerated(on: capability) : false,
                 subtitleRank: subtitleLanguages.isEmpty ? Int.max : subtitleRank(stream, languages: subtitleLanguages)
@@ -4682,30 +4723,26 @@ enum StreamPickerListBuilder {
 
         switch option {
         case .recommended:
-            return entries.sorted {
-                let available0 = $0.element.unavailabilityReason == nil
-                let available1 = $1.element.unavailabilityReason == nil
+            let context = recommendedContext ?? Self.recommendedContext(
+                groups: [], episodeTarget: nil, preferAV1Sources: preferAV1Sources, capability: capability
+            )
+            let scored = entries.map { entry in
+                (entry: entry, score: RecommendedStreamScore.score(
+                    entry.element,
+                    resolution: entry.resolution,
+                    isBad: entry.isBad,
+                    subtitleRank: entry.subtitleRank,
+                    subtitleLanguageCount: subtitleLanguages.count,
+                    context: context
+                ))
+            }
+            return scored.sorted {
+                let available0 = $0.entry.element.unavailabilityReason == nil
+                let available1 = $1.entry.element.unavailabilityReason == nil
                 if available0 != available1 { return available0 && !available1 }
-                if $0.isBad != $1.isBad { return !$0.isBad && $1.isBad }
-                if $0.resolution != $1.resolution { return $0.resolution > $1.resolution }
-                if effectivePreferAV1, $0.isAV1 != $1.isAV1 { return $0.isAV1 && !$1.isAV1 }
-                let hdr0 = $0.recommendedTags.isDolbyVision ? 2 : ($0.recommendedTags.isHDR ? 1 : 0)
-                let hdr1 = $1.recommendedTags.isDolbyVision ? 2 : ($1.recommendedTags.isHDR ? 1 : 0)
-                if hdr0 != hdr1 { return hdr0 > hdr1 }
-                if $0.quality != $1.quality { return $0.quality > $1.quality }
-                if $0.recommendedAudio != $1.recommendedAudio { return $0.recommendedAudio > $1.recommendedAudio }
-                if preferRecommendedHardware {
-                    let hw0 = $0.recommendedHardware
-                    let hw1 = $1.recommendedHardware
-                    if hw0 != hw1 { return hw0 > hw1 }
-                }
-                let cached0 = $0.recommendedCached
-                let cached1 = $1.recommendedCached
-                if cached0 != cached1 { return cached0 && !cached1 }
-                if $0.size != $1.size { return $0.size > $1.size }
-                if $0.subtitleRank != $1.subtitleRank { return $0.subtitleRank < $1.subtitleRank }
-                return $0.offset < $1.offset
-            }.map(\.element)
+                if $0.score != $1.score { return $0.score > $1.score }
+                return $0.entry.offset < $1.entry.offset
+            }.map(\.entry.element)
         case .default:
             return entries.sorted {
                 let bad0 = $0.isBad

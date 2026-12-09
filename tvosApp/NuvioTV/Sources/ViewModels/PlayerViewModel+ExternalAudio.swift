@@ -544,6 +544,24 @@ enum ExternalAudioSourceRanker {
         return .other
     }
 
+    /// Languages a source states for its audio, judged only by strong signals:
+    /// flags (🇮🇹) and upper-case codes (ITA, FRE). Words are left out, since a
+    /// title such as "The.Italian.Job" would count as Italian audio.
+    static func declaredAudioLanguages(for stream: NuvioStream) -> Set<String> {
+        let lines = audioMetadataLines(for: stream)
+        guard !lines.isEmpty else { return [] }
+        let text = lines.joined(separator: "\n")
+        let range = NSRange(text.startIndex..., in: text)
+        var languages = Set<String>()
+        for (language, rules) in compiledRules {
+            if rules.flags.contains(where: { text.contains($0) })
+                || rules.upper3Regex?.firstMatch(in: text, range: range) != nil {
+                languages.insert(language)
+            }
+        }
+        return languages
+    }
+
     private static func audioMetadataLines(for stream: NuvioStream) -> [String] {
         let rawFields = [stream.name, stream.description, stream.filename, stream.releaseInfo]
         var sanitized: [String] = []
