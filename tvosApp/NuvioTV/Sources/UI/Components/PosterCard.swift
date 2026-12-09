@@ -4095,6 +4095,8 @@ struct TitleActionsMenuContent: View {
     var onStartFromBeginning: (() -> Void)? = nil
     var onRemoveFromContinueWatching: (() -> Void)? = nil
     var onRefreshCatalog: (() -> Void)? = nil
+    /// "Episodes with <person>" on a series card of a person's page.
+    var onShowPersonEpisodes: TitleMenuExtraAction? = nil
     @State private var libraryWatchedState: Bool?
     @State private var resolvedLibraryWatchedTaskIdentity: String?
     @State private var libraryWatchedRefreshVersion = 0
@@ -4256,6 +4258,16 @@ struct TitleActionsMenuContent: View {
                 scheduleOpenDetails()
             } label: {
                 Label(L10n.string("action_go_to_details", fallback: "Go to details"), systemImage: "info.circle")
+            }
+
+            if let onShowPersonEpisodes {
+                Button {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.30) {
+                        onShowPersonEpisodes.perform()
+                    }
+                } label: {
+                    Label(onShowPersonEpisodes.title, systemImage: onShowPersonEpisodes.systemImage)
+                }
             }
 
             animeFindButtons
@@ -4440,6 +4452,7 @@ struct TitleActionsContextMenu: ViewModifier {
     var onStartFromBeginning: (() -> Void)? = nil
     var onRemoveFromContinueWatching: (() -> Void)? = nil
     var onRefreshCatalog: (() -> Void)? = nil
+    var onShowPersonEpisodes: TitleMenuExtraAction? = nil
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -4456,7 +4469,8 @@ struct TitleActionsContextMenu: ViewModifier {
                         onPlayManually: onPlayManually,
                         onStartFromBeginning: onStartFromBeginning,
                         onRemoveFromContinueWatching: onRemoveFromContinueWatching,
-                        onRefreshCatalog: onRefreshCatalog
+                        onRefreshCatalog: onRefreshCatalog,
+                        onShowPersonEpisodes: onShowPersonEpisodes
                     )
                 }
         } else {
@@ -4477,6 +4491,7 @@ extension View {
         onStartFromBeginning: (() -> Void)? = nil,
         onRemoveFromContinueWatching: (() -> Void)? = nil,
         onRefreshCatalog: (() -> Void)? = nil,
+        onShowPersonEpisodes: TitleMenuExtraAction? = nil,
         isEnabled: Bool = true
     ) -> some View {
         modifier(
@@ -4491,8 +4506,16 @@ extension View {
                 onPlayManually: onPlayManually,
                 onStartFromBeginning: onStartFromBeginning,
                 onRemoveFromContinueWatching: onRemoveFromContinueWatching,
-                onRefreshCatalog: onRefreshCatalog
+                onRefreshCatalog: onRefreshCatalog,
+                onShowPersonEpisodes: onShowPersonEpisodes
             )
         )
     }
+}
+
+/// A menu entry a screen adds to a title's long-press menu.
+struct TitleMenuExtraAction {
+    let title: String
+    let systemImage: String
+    let perform: () -> Void
 }

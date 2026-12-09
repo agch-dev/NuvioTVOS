@@ -32218,7 +32218,14 @@
     "tvos_settings_details_poster": "Show Poster",
     "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
     "person_from_your_history": "From your history",
-    "person_history_watched_episodes": "%d ep."
+    "person_history_watched_episodes": "%d ep.",
+    "person_episodes_with": "Episodes with %@",
+    "person_episodes_count": "%d episodes",
+    "person_episodes_watched_count": "%d watched",
+    "person_episodes_regular": "Main cast",
+    "person_episodes_season": "Season %d",
+    "person_episodes_specials": "Specials",
+    "person_episodes_unknown": "TMDB doesn't list which episodes of %1$@ %2$@ is in."
   },
   "es": {
     "about_check_updates": "Buscar actualizaciones",
@@ -35804,7 +35811,14 @@
     "tvos_settings_details_poster": "Show Poster",
     "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
     "person_from_your_history": "De tu historial",
-    "person_history_watched_episodes": "%d ep."
+    "person_history_watched_episodes": "%d ep.",
+    "person_episodes_with": "Episodios con %@",
+    "person_episodes_count": "%d episodios",
+    "person_episodes_watched_count": "%d vistos",
+    "person_episodes_regular": "Elenco principal",
+    "person_episodes_season": "Temporada %d",
+    "person_episodes_specials": "Especiales",
+    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@."
   },
   "es-419": {
     "about_check_updates": "Buscar actualizaciones",
@@ -39390,7 +39404,14 @@
     "tvos_settings_details_poster": "Show Poster",
     "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
     "person_from_your_history": "De tu historial",
-    "person_history_watched_episodes": "%d ep."
+    "person_history_watched_episodes": "%d ep.",
+    "person_episodes_with": "Episodios con %@",
+    "person_episodes_count": "%d episodios",
+    "person_episodes_watched_count": "%d vistos",
+    "person_episodes_regular": "Elenco principal",
+    "person_episodes_season": "Temporada %d",
+    "person_episodes_specials": "Especiales",
+    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@."
   },
   "fr": {
     "about_check_updates": "Vérifier les mises à jour",
@@ -85928,7 +85949,14 @@
     "tvos_settings_details_poster": "Show Poster",
     "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
     "person_from_your_history": "Do seu histórico",
-    "person_history_watched_episodes": "%d ep."
+    "person_history_watched_episodes": "%d ep.",
+    "person_episodes_with": "Episódios com %@",
+    "person_episodes_count": "%d episódios",
+    "person_episodes_watched_count": "%d assistidos",
+    "person_episodes_regular": "Elenco principal",
+    "person_episodes_season": "Temporada %d",
+    "person_episodes_specials": "Especiais",
+    "person_episodes_unknown": "O TMDB não indica em quais episódios de %1$@ %2$@ aparece."
   },
   "pt-PT": {
     "about_check_updates": "Procurar atualizações",
@@ -89508,7 +89536,14 @@
     "tvos_settings_details_poster": "Show Poster",
     "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
     "person_from_your_history": "Do seu histórico",
-    "person_history_watched_episodes": "%d ep."
+    "person_history_watched_episodes": "%d ep.",
+    "person_episodes_with": "Episódios com %@",
+    "person_episodes_count": "%d episódios",
+    "person_episodes_watched_count": "%d assistidos",
+    "person_episodes_regular": "Elenco principal",
+    "person_episodes_season": "Temporada %d",
+    "person_episodes_specials": "Especiais",
+    "person_episodes_unknown": "O TMDB não indica em quais episódios de %1$@ %2$@ aparece."
   },
   "ro": {
     "about_check_updates": "Verifică actualizările",
