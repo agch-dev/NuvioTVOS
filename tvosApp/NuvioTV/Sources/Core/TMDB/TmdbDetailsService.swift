@@ -120,6 +120,9 @@ struct RelatedTitle: Identifiable, Equatable {
     /// Shown under the name in place of the type and year: an AniList role
     /// ("Tanjiro Kamado · 2019").
     let caption: String?
+    /// What a card's focus is keyed by: the id, unless the same title is shown twice on a page
+    /// (an actor's "From your history" rail repeats titles from the rails below it).
+    let focusID: String
 
     init(
         id: String,
@@ -130,7 +133,8 @@ struct RelatedTitle: Identifiable, Equatable {
         rating: Double?,
         overview: String?,
         backdropURL: String? = nil,
-        caption: String? = nil
+        caption: String? = nil,
+        focusID: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -141,6 +145,7 @@ struct RelatedTitle: Identifiable, Equatable {
         self.overview = overview
         self.backdropURL = backdropURL
         self.caption = caption
+        self.focusID = focusID ?? id
     }
 
     var asMeta: NuvioMeta {

@@ -379,6 +379,10 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
     let character: String?
     let releaseYear: String?
     let voteAverage: Double?
+    /// For a series: how many episodes the person is credited in (all their roles in it), from TMDB.
+    let episodeCount: Int?
+    /// TMDB credit IDs of the person's roles in the title; `/credit/{id}` lists their episodes.
+    let creditIDs: [String]?
 
     init(
         id: String = UUID().uuidString,
@@ -389,7 +393,9 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         backdropURL: URL? = nil,
         character: String? = nil,
         releaseYear: String? = nil,
-        voteAverage: Double? = nil
+        voteAverage: Double? = nil,
+        episodeCount: Int? = nil,
+        creditIDs: [String]? = nil
     ) {
         self.id = id
         self.tmdbId = tmdbId
@@ -400,8 +406,31 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         self.character = character
         self.releaseYear = releaseYear
         self.voteAverage = voteAverage
+        self.episodeCount = episodeCount
+        self.creditIDs = creditIDs
     }
     
+    /// This credit with another role of the same person in the same title merged in.
+    func addingRole(of other: ScenePersonMediaCredit) -> ScenePersonMediaCredit {
+        let episodes: Int? = (episodeCount == nil && other.episodeCount == nil)
+            ? nil
+            : (episodeCount ?? 0) + (other.episodeCount ?? 0)
+        let credits = (creditIDs ?? []) + (other.creditIDs ?? [])
+        return ScenePersonMediaCredit(
+            id: id,
+            tmdbId: tmdbId,
+            title: title,
+            mediaType: mediaType,
+            posterURL: posterURL,
+            backdropURL: backdropURL,
+            character: character ?? other.character,
+            releaseYear: releaseYear,
+            voteAverage: voteAverage,
+            episodeCount: episodes,
+            creditIDs: credits.isEmpty ? nil : credits
+        )
+    }
+
     var asRelatedTitle: RelatedTitle {
         RelatedTitle(
             id: "tmdb:\(tmdbId)",

@@ -5,6 +5,9 @@ struct SceneDetailView: View {
     let onDismiss: () -> Void
     
     @FocusState private var focusedCardID: String?
+    /// Built once per person: matching the credits against the whole watched history on every
+    /// redraw would be wasted work.
+    @State private var historyRail: TmdbNetworkBrowseRail?
     @FocusState private var placeholderFocused: Bool
     @FocusState private var focusedButton: DetailButtonFocus?
     
@@ -45,6 +48,9 @@ struct SceneDetailView: View {
     private func rails(for detail: ScenePersonDetail?) -> [TmdbNetworkBrowseRail] {
         guard let detail else { return [] }
         var list: [TmdbNetworkBrowseRail] = []
+        if let historyRail {
+            list.append(historyRail)
+        }
         if !detail.movies.isEmpty {
             list.append(
                 TmdbNetworkBrowseRail(
@@ -85,7 +91,13 @@ struct SceneDetailView: View {
                                 .frame(maxWidth: .infinity, minHeight: 260)
                         } else {
                             ForEach(personRails) { rail in
-                                NetworkBrowseRail(rail: rail, externalFocus: $focusedCardID, onSelect: { _ in })
+                                NetworkBrowseRail(
+                                    rail: rail,
+                                    externalFocus: $focusedCardID,
+                                    // Whom the actor played in the titles the user watched.
+                                    alwaysShowLabels: rail.id == PersonWatchHistoryRail.railID,
+                                    onSelect: { _ in }
+                                )
                             }
                         }
                     } else if actor.tmdbId != nil {
@@ -103,16 +115,25 @@ struct SceneDetailView: View {
                 placeholderFocusAnchor
             }
         }
-        .defaultFocusIfAvailable($focusedCardID, personRails.first?.items.first?.id)
-        .onChange(of: personRails.first?.items.first?.id) { _, newFirstID in
-            if focusedCardID == nil, let newFirstID {
+        .defaultFocusIfAvailable($focusedCardID, personRails.first?.items.first?.focusID)
+        .onChange(of: personRails.first?.items.first?.focusID) { oldFirstID, newFirstID in
+            // The history rail lands just after the filmography: follow it while focus still
+            // sits on the default card.
+            if focusedCardID == nil || focusedCardID == oldFirstID, let newFirstID {
                 focusedCardID = newFirstID
             }
         }
         .onAppear {
-            if focusedCardID == nil, let firstID = personRails.first?.items.first?.id {
+            if focusedCardID == nil, let firstID = personRails.first?.items.first?.focusID {
                 focusedCardID = firstID
             }
+        }
+        .task(id: detail?.id) {
+            guard let detail else {
+                historyRail = nil
+                return
+            }
+            historyRail = await PersonWatchHistoryRail.load(from: detail, watchedItems: WatchedStore.visibleItems())
         }
     }
     

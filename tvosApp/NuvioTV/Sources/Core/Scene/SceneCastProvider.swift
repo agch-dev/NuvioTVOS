@@ -16,6 +16,51 @@ extension SceneCastProviding {
     }
 }
 
+/// Where a person appears in a series: the episodes they are credited in and, for a regular,
+/// the seasons (TMDB lists no episodes for those).
+struct ScenePersonEpisodeAppearances: Equatable, Sendable {
+    var episodes: Set<String> = []
+    var seasons: Set<Int> = []
+
+    static func key(season: Int, episode: Int) -> String {
+        "\(season):\(episode)"
+    }
+}
+
+private final class ScenePersonAppearancesCacheBox: @unchecked Sendable {
+    let appearances: ScenePersonEpisodeAppearances
+    init(appearances: ScenePersonEpisodeAppearances) {
+        self.appearances = appearances
+    }
+}
+
+private struct TmdbCreditDetailsPayload: Decodable {
+    let media: Media?
+
+    struct Media: Decodable {
+        let episodes: [Episode]?
+        let seasons: [Season]?
+    }
+
+    struct Episode: Decodable {
+        let seasonNumber: Int?
+        let episodeNumber: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case seasonNumber = "season_number"
+            case episodeNumber = "episode_number"
+        }
+    }
+
+    struct Season: Decodable {
+        let seasonNumber: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case seasonNumber = "season_number"
+        }
+    }
+}
+
 final class TmdbSceneCastProvider: SceneCastProviding {
     private let urlSession: URLSession
     private let apiKeyProvider: @Sendable () -> String?
@@ -273,7 +318,7 @@ final class TmdbSceneCastProvider: SceneCastProviding {
         }
         
         var seenMovieIds = Set<Int>()
-        var seenSeriesIds = Set<Int>()
+        var seriesIndexById: [Int: Int] = [:]
         var movies: [ScenePersonMediaCredit] = []
         var series: [ScenePersonMediaCredit] = []
         
@@ -312,11 +357,17 @@ final class TmdbSceneCastProvider: SceneCastProviding {
                 backdropURL: backdropURL,
                 character: item.character?.trimmingCharacters(in: .whitespacesAndNewlines),
                 releaseYear: year,
-                voteAverage: item.voteAverage
+                voteAverage: item.voteAverage,
+                episodeCount: isTv ? item.episodeCount : nil,
+                creditIDs: item.creditId.map { [$0] }
             )
             
             if isTv {
-                if seenSeriesIds.insert(item.id).inserted {
+                if let index = seriesIndexById[item.id] {
+                    // Another role in the same series: count its episodes and credit too.
+                    series[index] = series[index].addingRole(of: credit)
+                } else {
+                    seriesIndexById[item.id] = series.count
                     series.append(credit)
                 }
             } else if isMovie {
@@ -370,6 +421,49 @@ final class TmdbSceneCastProvider: SceneCastProviding {
     func fetchPersonBiography(personId: Int) async -> String? {
         await fetchPersonDetail(personId: personId)?.biography
     }
+
+    private static let appearancesCache = NSCache<NSString, ScenePersonAppearancesCacheBox>()
+
+    /// The episodes (or, for a regular, the seasons) a person's roles in a series cover, from
+    /// TMDB's `/credit/{id}`. Nil when none of the credits could be read.
+    func fetchAppearances(creditIDs: [String]) async -> ScenePersonEpisodeAppearances? {
+        guard !creditIDs.isEmpty else { return nil }
+        var merged = ScenePersonEpisodeAppearances()
+        var readAny = false
+        for creditID in creditIDs {
+            guard let appearances = await fetchAppearances(creditID: creditID) else { continue }
+            readAny = true
+            merged.episodes.formUnion(appearances.episodes)
+            merged.seasons.formUnion(appearances.seasons)
+        }
+        return readAny ? merged : nil
+    }
+
+    private func fetchAppearances(creditID: String) async -> ScenePersonEpisodeAppearances? {
+        if let cached = Self.appearancesCache.object(forKey: creditID as NSString) {
+            return cached.appearances
+        }
+        guard let apiKey = apiKeyProvider(), !apiKey.isEmpty,
+              let encodedID = creditID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            return nil
+        }
+        let urlString = "https://api.themoviedb.org/3/credit/\(encodedID)?api_key=\(apiKey)"
+        guard let url = URL(string: urlString),
+              let (data, response) = try? await urlSession.data(from: url),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let payload = try? JSONDecoder().decode(TmdbCreditDetailsPayload.self, from: data) else {
+            return nil
+        }
+        let appearances = ScenePersonEpisodeAppearances(
+            episodes: Set((payload.media?.episodes ?? []).compactMap { episode in
+                guard let season = episode.seasonNumber, let number = episode.episodeNumber else { return nil }
+                return ScenePersonEpisodeAppearances.key(season: season, episode: number)
+            }),
+            seasons: Set((payload.media?.seasons ?? []).compactMap(\.seasonNumber))
+        )
+        Self.appearancesCache.setObject(ScenePersonAppearancesCacheBox(appearances: appearances), forKey: creditID as NSString)
+        return appearances
+    }
 }
 
 private final class ScenePersonDetailCacheBox: @unchecked Sendable {
@@ -416,9 +510,13 @@ private struct TmdbCombinedCreditCastItemPayload: Decodable {
     let voteAverage: Double?
     let popularity: Double?
     let voteCount: Int?
+    let episodeCount: Int?
+    let creditId: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, name, character, popularity
+        case episodeCount = "episode_count"
+        case creditId = "credit_id"
         case mediaType = "media_type"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"

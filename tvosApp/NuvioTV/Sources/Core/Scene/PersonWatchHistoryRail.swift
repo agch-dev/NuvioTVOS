@@ -1,0 +1,155 @@
+import Foundation
+
+/// "From your history": the person's movies and series that the user has watched, newest first,
+/// like Trakt's person page. Built from the local watched store (Trakt, Simkl or Nuvio Sync,
+/// whichever the poster checkmarks use), so it costs no network request.
+enum PersonWatchHistoryRail {
+    static let railID = "history"
+
+    private struct WatchedTitle {
+        var lastWatchedAt: Date
+        var episodeKeys: Set<String>
+    }
+
+    /// Builds the rail and reads, for each watched series, which episodes the person is in, so
+    /// the count is of the episodes the user saw them in rather than of the whole series.
+    static func load(
+        from detail: ScenePersonDetail,
+        watchedItems: [WatchedStoreItem],
+        provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
+    ) async -> TmdbNetworkBrowseRail? {
+        let watched = index(watchedItems)
+        let watchedSeries = detail.series.filter {
+            watched[key(mediaType: $0.mediaType, tmdbId: $0.tmdbId)].map { !$0.episodeKeys.isEmpty } ?? false
+        }
+        let appearances = await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
+            for credit in watchedSeries {
+                let creditIDs = credit.creditIDs ?? []
+                group.addTask { (credit.tmdbId, await provider.fetchAppearances(creditIDs: creditIDs)) }
+            }
+            var result: [Int: ScenePersonEpisodeAppearances] = [:]
+            for await (tmdbId, found) in group {
+                if let found { result[tmdbId] = found }
+            }
+            return result
+        }
+        return make(from: detail, watchedItems: watchedItems, appearances: appearances)
+    }
+
+    /// Returns nil when the person has no watched titles. Credits are matched by TMDB ID, so a
+    /// watched title the store knows only by IMDb ID is not matched. `appearances` (by series
+    /// TMDB ID) say which episodes the person is in; without them the count is capped at the
+    /// number of episodes TMDB credits them in.
+    static func make(
+        from detail: ScenePersonDetail,
+        watchedItems: [WatchedStoreItem],
+        appearances: [Int: ScenePersonEpisodeAppearances] = [:]
+    ) -> TmdbNetworkBrowseRail? {
+        let watched = index(watchedItems)
+        guard !watched.isEmpty else { return nil }
+
+        let matches: [(credit: ScenePersonMediaCredit, watched: WatchedTitle, episodes: Int?)] =
+            (detail.movies + detail.series).compactMap { credit in
+                guard let title = watched[key(mediaType: credit.mediaType, tmdbId: credit.tmdbId)] else {
+                    return nil
+                }
+                guard credit.mediaType == "tv" else { return (credit, title, nil) }
+                let episodes = watchedEpisodes(
+                    title.episodeKeys,
+                    credit: credit,
+                    appearances: appearances[credit.tmdbId]
+                )
+                // The user watched the series, but none of the episodes this person is in.
+                if episodes == 0 { return nil }
+                return (credit, title, episodes)
+            }
+        guard !matches.isEmpty else { return nil }
+
+        let items = matches
+            .sorted { $0.watched.lastWatchedAt > $1.watched.lastWatchedAt }
+            .map { match -> RelatedTitle in
+                let base = match.credit.asRelatedTitle
+                return RelatedTitle(
+                    id: base.id,
+                    type: base.type,
+                    name: base.name,
+                    posterURL: base.posterURL,
+                    year: base.year,
+                    rating: base.rating,
+                    overview: base.overview,
+                    backdropURL: base.backdropURL,
+                    caption: caption(for: match.credit, watchedEpisodes: match.episodes ?? 0),
+                    // The same title is also in the Movies or Series rail below.
+                    focusID: "\(railID):\(base.id)"
+                )
+            }
+
+        return TmdbNetworkBrowseRail(
+            id: railID,
+            title: L10n.string("person_from_your_history", fallback: "From your history"),
+            items: items
+        )
+    }
+
+    /// How many of the watched episodes the person is in. Nil when the store has no episodes
+    /// for the series (marked watched as a whole), which keeps it in the rail without a count.
+    private static func watchedEpisodes(
+        _ keys: Set<String>,
+        credit: ScenePersonMediaCredit,
+        appearances: ScenePersonEpisodeAppearances?
+    ) -> Int? {
+        guard !keys.isEmpty else { return nil }
+        let credited = credit.episodeCount.flatMap { $0 > 0 ? $0 : nil }
+        if let appearances, !appearances.episodes.isEmpty {
+            return keys.intersection(appearances.episodes).count
+        }
+        if let appearances, !appearances.seasons.isEmpty {
+            let inSeasons = keys.filter { key in
+                key.split(separator: ":").first.flatMap { Int($0) }.map(appearances.seasons.contains) ?? false
+            }.count
+            return min(inSeasons, credited ?? inSeasons)
+        }
+        // Not known which episodes: never claim more than TMDB credits them in.
+        return min(keys.count, credited ?? keys.count)
+    }
+
+    private static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
+        var result: [String: WatchedTitle] = [:]
+        for item in items {
+            guard let tmdbId = tmdbId(of: item.meta) else { continue }
+            let mediaType = item.meta.isSeries ? "tv" : "movie"
+            let key = key(mediaType: mediaType, tmdbId: tmdbId)
+            var title = result[key] ?? WatchedTitle(lastWatchedAt: .distantPast, episodeKeys: [])
+            title.lastWatchedAt = max(title.lastWatchedAt, item.watchedAt)
+            if let season = item.season, let episode = item.episode {
+                title.episodeKeys.insert(ScenePersonEpisodeAppearances.key(season: season, episode: episode))
+            }
+            result[key] = title
+        }
+        return result
+    }
+
+    private static func tmdbId(of meta: NuvioMeta) -> Int? {
+        if let tmdbId = meta.tmdbId, tmdbId > 0 { return tmdbId }
+        if meta.id.hasPrefix("tmdb:"), let tmdbId = Int(meta.id.dropFirst(5)), tmdbId > 0 { return tmdbId }
+        return nil
+    }
+
+    private static func key(mediaType: String, tmdbId: Int) -> String {
+        "\(mediaType):\(tmdbId)"
+    }
+
+    /// "Bobby Nash · 12 ep." for a series, "Cobb · 2010" for a movie.
+    private static func caption(for credit: ScenePersonMediaCredit, watchedEpisodes: Int) -> String? {
+        var parts: [String] = []
+        if let character = credit.character, !character.isEmpty {
+            parts.append(character)
+        }
+        if credit.mediaType == "tv", watchedEpisodes > 0 {
+            parts.append(L10n.format("person_history_watched_episodes", fallback: "%d ep.", watchedEpisodes))
+        } else if let year = credit.releaseYear {
+            parts.append(year)
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
+    }
+}
