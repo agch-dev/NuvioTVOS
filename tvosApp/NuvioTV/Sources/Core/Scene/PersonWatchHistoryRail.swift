@@ -113,6 +113,11 @@ enum PersonWatchHistoryRail {
         return min(keys.count, credited ?? keys.count)
     }
 
+    /// The watched episodes of a series ("season:episode" keys), matched by TMDB ID.
+    static func watchedEpisodeKeys(seriesTmdbId: Int, in items: [WatchedStoreItem]) -> Set<String> {
+        index(items)[key(mediaType: "tv", tmdbId: seriesTmdbId)]?.episodeKeys ?? []
+    }
+
     private static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
         var result: [String: WatchedTitle] = [:]
         for item in items {

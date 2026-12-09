@@ -380,6 +380,8 @@ struct NetworkBrowseRail: View, Equatable {
     var movesByCA = false
     /// Focus came to one of the rail's cards.
     var onFocusRail: (() -> Void)? = nil
+    /// An extra long-press entry for a card ("Episodes with <person>" on a person's page).
+    var menuAction: ((RelatedTitle) -> TitleMenuExtraAction?)? = nil
     let onSelect: (RelatedTitle) -> Void
 
     @State private var focusedIndex = 0
@@ -420,6 +422,7 @@ struct NetworkBrowseRail: View, Equatable {
                                     if focusedIndex != index { focusedIndex = index }
                                     onFocusRail?()
                                 },
+                                menuAction: menuAction?(title),
                                 onSelect: {
                                     onSelect(title)
                                 }
@@ -439,6 +442,7 @@ struct NetworkBrowseRail: View, Equatable {
                                 title: title,
                                 alwaysShowLabels: alwaysShowLabels,
                                 externalFocus: externalFocus,
+                                menuAction: menuAction?(title),
                                 onSelect: {
                                     onSelect(title)
                                 }
@@ -458,7 +462,12 @@ struct NetworkBrowseRail: View, Equatable {
 struct PersonBrowseView: View {
     let person: TmdbPersonMetadata
     let onSelect: (RelatedTitle) -> Void
+    /// An episode picked on the "Episodes with…" page, with that page's state to come back to.
+    let onSelectEpisode: (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void
     let onBack: () -> Void
+
+    /// The "Episodes with…" page of one of the person's series, shown over their page.
+    @State private var episodesRoute: PersonEpisodesRoute?
 
     @State private var detail: ScenePersonDetail? = nil
     /// Made once from `detail`: as a computed property it was made again (every title mapped)
@@ -475,7 +484,45 @@ struct PersonBrowseView: View {
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
 
+    init(
+        person: TmdbPersonMetadata,
+        initialEpisodesRoute: PersonEpisodesRoute? = nil,
+        onSelect: @escaping (RelatedTitle) -> Void,
+        onSelectEpisode: @escaping (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void,
+        onBack: @escaping () -> Void
+    ) {
+        self.person = person
+        self.onSelect = onSelect
+        self.onSelectEpisode = onSelectEpisode
+        self.onBack = onBack
+        _episodesRoute = State(initialValue: initialEpisodesRoute)
+    }
+
     private var displayName: String { detail?.name ?? AniListPeople.name(for: person) ?? person.name }
+
+    /// "Episodes with <person>" for a series TMDB has credit IDs for (not AniList's people,
+    /// nor movies: the person is simply in them).
+    private func episodesMenuAction(for title: RelatedTitle) -> TitleMenuExtraAction? {
+        guard title.type == "series", !person.hasAniListPage,
+              let credit = detail?.series.first(where: { "tmdb:\($0.tmdbId)" == title.id }),
+              credit.creditIDs?.isEmpty == false else {
+            return nil
+        }
+        let focusID = title.focusID
+        return TitleMenuExtraAction(
+            title: L10n.format("person_episodes_with", fallback: "Episodes with %@", displayName),
+            systemImage: "person.crop.rectangle.stack",
+            perform: {
+                episodesRoute = PersonEpisodesRoute(credit: credit, cardFocusID: focusID)
+            }
+        )
+    }
+
+    private func closeEpisodes() {
+        let cardID = episodesRoute?.cardFocusID
+        episodesRoute = nil
+        DispatchQueue.main.async { focusedCardID = cardID }
+    }
 
     private static func makeRails(from detail: ScenePersonDetail?) async -> [TmdbNetworkBrowseRail] {
         guard let detail else { return [] }
@@ -516,6 +563,26 @@ struct PersonBrowseView: View {
     }
 
     var body: some View {
+        if let route = episodesRoute {
+            PersonEpisodesView(
+                personName: displayName,
+                route: route,
+                onSelectEpisode: { video in
+                    var current = route
+                    current.focusedEpisodeKey = PersonSeriesEpisodes.key(video)
+                    episodesRoute = current
+                    onSelectEpisode(route.credit.asRelatedTitle, video, current)
+                },
+                onBack: closeEpisodes
+            )
+            .transition(.opacity)
+            .task(id: person.id) { await loadPerson() }
+        } else {
+            personPage
+        }
+    }
+
+    private var personPage: some View {
         ZStack(alignment: .top) {
             backdrop
 
@@ -558,6 +625,7 @@ struct PersonBrowseView: View {
                                 onFocusRail: {
                                     railTops.move(to: rail.id, margin: TVBrowsePageMove.margin, toTop: rail.id == rails.first?.id)
                                 },
+                                menuAction: rail.id == "movies" ? nil : { episodesMenuAction(for: $0) },
                                 onSelect: onSelect
                             )
                             .equatable()
@@ -594,23 +662,28 @@ struct PersonBrowseView: View {
         }
         .ignoresSafeArea(edges: .top)
         .onExitCommand(perform: onBack)
-        .task(id: person.id) {
-            isLoading = true
-            if person.hasAniListPage {
-                let page = await AniListPeople.page(for: person)
-                aniListPage = page
-                detail = page?.detail
-                rails = page?.rails ?? []
-            } else {
-                let provider = TmdbSceneCastProvider()
-                let loaded = await provider.fetchPersonDetail(for: person)
-                detail = loaded
-                rails = await Self.makeRails(from: loaded)
-            }
-            isLoading = false
-            if focusedCardID == nil, let firstID = rails.first?.items.first?.focusID {
-                focusedCardID = firstID
-            }
+        .task(id: person.id) { await loadPerson() }
+    }
+
+    /// Loads the page once. The "Episodes with…" page, shown first on Back from one of its
+    /// episodes, loads it too, so the series cards have their menu entry when it closes.
+    private func loadPerson() async {
+        guard detail == nil, aniListPage == nil else { return }
+        isLoading = true
+        if person.hasAniListPage {
+            let page = await AniListPeople.page(for: person)
+            aniListPage = page
+            detail = page?.detail
+            rails = page?.rails ?? []
+        } else {
+            let provider = TmdbSceneCastProvider()
+            let loaded = await provider.fetchPersonDetail(for: person)
+            detail = loaded
+            rails = await Self.makeRails(from: loaded)
+        }
+        isLoading = false
+        if focusedCardID == nil, let firstID = rails.first?.items.first?.focusID {
+            focusedCardID = firstID
         }
     }
 
@@ -795,6 +868,7 @@ struct ProductionBrowseCard: View {
     let alwaysShowLabels: Bool
     var externalFocus: FocusState<String?>.Binding?
     var onFocus: (() -> Void)?
+    var menuAction: TitleMenuExtraAction?
     let onSelect: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -819,12 +893,14 @@ struct ProductionBrowseCard: View {
         alwaysShowLabels: Bool = false,
         externalFocus: FocusState<String?>.Binding? = nil,
         onFocus: (() -> Void)? = nil,
+        menuAction: TitleMenuExtraAction? = nil,
         onSelect: @escaping () -> Void
     ) {
         self.title = title
         self.alwaysShowLabels = alwaysShowLabels
         self.externalFocus = externalFocus
         self.onFocus = onFocus
+        self.menuAction = menuAction
         self.onSelect = onSelect
     }
 
@@ -898,7 +974,8 @@ struct ProductionBrowseCard: View {
         .focusEffectDisabledIfAvailable()
         .titleActionsContextMenu(
             meta: title.asMeta,
-            onOpenDetails: onSelect
+            onOpenDetails: onSelect,
+            onShowPersonEpisodes: menuAction
         )
         .scaleEffect(isFocused ? 1.06 : 1)
         .animation(

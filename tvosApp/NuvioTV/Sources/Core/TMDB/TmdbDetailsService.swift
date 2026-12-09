@@ -734,6 +734,37 @@ enum TmdbDetailsService {
         return allVideos.isEmpty ? nil : allVideos
     }
 
+    /// The episodes of the given seasons of a TMDB series, in the TMDB language, for a person's
+    /// "Episodes with…" page. Empty without a TMDB key.
+    static func fetchSeasonEpisodes(tmdbId: Int, seasons: [Int]) async -> [NuvioVideo] {
+        if requestContext == nil {
+            return await withRequestContext { await fetchSeasonEpisodes(tmdbId: tmdbId, seasons: seasons) }
+        }
+        guard let apiKey, !seasons.isEmpty else { return [] }
+        var videos: [NuvioVideo] = []
+        let batchSize = 4
+        for start in stride(from: 0, to: seasons.count, by: batchSize) {
+            let chunk = Array(seasons[start..<min(start + batchSize, seasons.count)])
+            let chunkVideos = await withTaskGroup(of: [NuvioVideo].self) { group in
+                for season in chunk {
+                    group.addTask {
+                        await fetchSeasonEpisodes(
+                            parentId: "tmdb:\(tmdbId)",
+                            tmdbId: tmdbId,
+                            seasonNumber: season,
+                            apiKey: apiKey
+                        )
+                    }
+                }
+                var result: [NuvioVideo] = []
+                for await seasonVideos in group { result.append(contentsOf: seasonVideos) }
+                return result
+            }
+            videos.append(contentsOf: chunkVideos)
+        }
+        return videos
+    }
+
     private static func fetchSeasonEpisodes(
         parentId: String,
         tmdbId: Int,

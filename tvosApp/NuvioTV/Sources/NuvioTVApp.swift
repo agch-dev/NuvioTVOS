@@ -642,7 +642,8 @@ struct DetailsNavigationContextTransition {
 struct ContentView: View {
     private enum DetailsBackDestination {
         case details(DetailsNavigationEntry)
-        case personBrowse(TmdbPersonMetadata)
+        /// With the "Episodes with…" page that was open on it, if any.
+        case personBrowse(TmdbPersonMetadata, episodes: PersonEpisodesRoute?)
     }
 
     private struct PartyDetailsDestination {
@@ -738,6 +739,8 @@ struct ContentView: View {
     @State private var reopenStreamPickerResumePosition: Double?
     /// Episode to select when Details opens from the calendar.
     @State private var detailsFocusEpisode: DetailsEpisodeFocus?
+    /// The "Episodes with…" page a person's page reopens with, on Back from one of its episodes.
+    @State private var personBrowseEpisodesRoute: PersonEpisodesRoute?
     /// Title whose liquid-glass quick-actions menu is showing (long-press on a
     /// card). Presented as an overlay over the tab view, like Details/Player.
     @State private var cardMenuMeta: NuvioMeta?
@@ -1476,9 +1479,11 @@ struct ContentView: View {
                 } else {
                     pendingDetailsFocusRequest = nil
                 }
-            case let .personBrowse(person):
+            case let .personBrowse(person, episodes):
                 pendingDetailsFocusRequest = nil
                 detailsLibraryWatchedContext = nil
+                detailsFocusEpisode = nil
+                personBrowseEpisodesRoute = episodes
                 activeScreen = .personBrowse(person)
             case nil:
                 pendingDetailsFocusRequest = nil
@@ -1510,6 +1515,7 @@ struct ContentView: View {
         detailsFocusEpisode = nil
         detailsLibraryWatchedContext = nil
         detailsReturnDestination = .main
+        personBrowseEpisodesRoute = nil
         activeScreen = .personBrowse(person)
     }
 
@@ -3348,10 +3354,26 @@ struct ContentView: View {
             if case .personBrowse(let person) = activeScreen {
                 PersonBrowseView(
                     person: person,
+                    initialEpisodesRoute: personBrowseEpisodesRoute,
                     onSelect: { title in
                         CinemetaCatalogRepository.cacheCatalogMetadata(title.asMeta)
                         withAnimation(.easeInOut(duration: 0.28)) {
-                            detailsBackStack.append(.personBrowse(person))
+                            detailsBackStack.append(.personBrowse(person, episodes: nil))
+                            detailsFocusEpisode = nil
+                            activeScreen = .details(id: title.id, type: title.type)
+                        }
+                    },
+                    onSelectEpisode: { title, video, route in
+                        CinemetaCatalogRepository.cacheCatalogMetadata(title.asMeta)
+                        withAnimation(.easeInOut(duration: 0.28)) {
+                            detailsBackStack.append(.personBrowse(person, episodes: route))
+                            // Details opens on the episode, as from the calendar.
+                            detailsFocusEpisode = DetailsEpisodeFocus(
+                                metaID: title.id,
+                                season: video.season,
+                                episode: video.episode,
+                                airDate: CalendarDay(iso: video.released)
+                            )
                             activeScreen = .details(id: title.id, type: title.type)
                         }
                     },
@@ -3841,6 +3863,7 @@ struct ContentView: View {
                 withAnimation(.easeInOut(duration: 0.28)) {
                     detailsBackStack.append(.details(transition.backStackEntry))
                     detailsLibraryWatchedContext = transition.activeLibraryWatchedContext
+                    personBrowseEpisodesRoute = nil
                     activeScreen = .personBrowse(person)
                 }
             }
