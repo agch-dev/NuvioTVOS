@@ -440,4 +440,20 @@ final class RecommendedStreamSortTests: XCTestCase {
             StreamPickerListBuilder.recommendationCandidates([plex, untagged], episodeTarget: nil, ownedLibraries: []).count, 2
         )
     }
+
+    func testAutomaticSelectionPicksTheOwnLibraryEpisodeWhenGivenItsGroups() {
+        let target = StreamEpisodeTarget(season: 1, episode: 2)
+        let plex = NuvioStream(url: "https://plex.example.test/ep", name: "Plex · 1080p", description: nil,
+                               addonName: "Plex", videoSize: 2 * 1_073_741_824)
+        let addon = torrent("Show S01E02 1080p WEB-DL x264 | 2 GB", seeders: 900, id: "ep")
+        let groups = [
+            AddonStreamGroup(addonId: "local.plex", displayName: "Plex", streams: [plex], isLoading: false),
+            AddonStreamGroup(addonId: "torrentio", displayName: "Torrentio", streams: [addon], isLoading: false),
+        ]
+        let ranked = StreamPickerListBuilder.automaticStreams(
+            streams: groups.flatMap(\.streams), groups: groups, sortOption: .recommended,
+            includeDebrid: false, cachedOnly: false, preserveAddonStreams: false, episodeTarget: target
+        )
+        XCTAssertEqual(ranked.first?.id, plex.id)
+    }
 }
