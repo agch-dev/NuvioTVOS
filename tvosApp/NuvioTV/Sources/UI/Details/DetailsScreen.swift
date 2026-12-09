@@ -4500,6 +4500,23 @@ enum StreamPickerListBuilder {
         Set(groups.filter { ownedLibraryAddonIds.contains($0.addonId) }.map(\.displayName))
     }
 
+    /// The sources the recommendation cards choose from: for an episode, those
+    /// that confirm it, or the episode-untagged ones when none does. A file from
+    /// the viewer's own library comes from the library's entry for this episode,
+    /// though its label ("Plex · 1080p") rarely names it, so it counts as confirmed.
+    static func recommendationCandidates(
+        _ streams: [NuvioStream],
+        episodeTarget: StreamEpisodeTarget?,
+        ownedLibraries: Set<String>
+    ) -> [NuvioStream] {
+        guard let episodeTarget else { return streams }
+        let confirmed = streams.filter {
+            ownedLibraries.contains($0.addonName ?? "") || episodeTarget.match(for: $0) == .confirmed
+        }
+        if !confirmed.isEmpty { return confirmed }
+        return streams.filter { episodeTarget.match(for: $0) == .unknown }
+    }
+
     /// The viewer's primary then secondary audio language, as canonical names.
     /// Original and None give no language to weigh.
     static func recommendedAudioLanguages(store: UserDefaults) -> [String] {
@@ -13586,10 +13603,11 @@ private struct TvStreamPickerOverlay: View {
     }
 
     private var recommendationStreams: [NuvioStream] {
-        guard let episodeTarget else { return activeDisplayedStreams }
-        let confirmed = activeDisplayedStreams.filter { episodeTarget.match(for: $0) == .confirmed }
-        if !confirmed.isEmpty { return confirmed }
-        return activeDisplayedStreams.filter { episodeTarget.match(for: $0) == .unknown }
+        StreamPickerListBuilder.recommendationCandidates(
+            activeDisplayedStreams,
+            episodeTarget: episodeTarget,
+            ownedLibraries: StreamPickerListBuilder.ownedLibraryNames(in: groups)
+        )
     }
 
     /// The deterministic last-played row leads ordinary cards. Recommendation

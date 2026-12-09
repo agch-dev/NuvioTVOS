@@ -362,6 +362,9 @@ final class RecommendedStreamSortTests: XCTestCase {
         let sorted = StreamPickerListBuilder.sorted([addon4K, plex, convert], by: .recommended, recommendedContext: context)
         XCTAssertEqual(sorted.first?.id, plex.id)
         XCTAssertEqual(sorted.last?.id, convert.id, "Convert on server is a fallback, not a library file")
+        XCTAssertEqual(RecommendedStreamScore.availabilityPoints(plex), 10,
+                       "A library file is a direct link: it has no seeders and is never judged by them")
+        XCTAssertNil(StreamSpeedProbe.verdict(for: plex, resolution: 1080), "The slow-seeder veto never applies to it")
     }
 
     func testSeederPointsAreBoundedAndMonotonic() {
@@ -422,5 +425,19 @@ final class RecommendedStreamSortTests: XCTestCase {
         let context = RecommendedStreamScore.Context(resolutionPreference: .highest)
         let sorted = StreamPickerListBuilder.sorted([fake, real], by: .recommended, recommendedContext: context)
         XCTAssertEqual(sorted.map(\.id), [real.id, fake.id])
+    }
+
+    func testOwnLibraryEpisodeIsARecommendationCandidateThoughItsLabelNamesNoEpisode() {
+        let target = StreamEpisodeTarget(season: 1, episode: 2)
+        let plex = NuvioStream(url: "https://plex.example.test/ep", name: "Plex · 1080p", description: nil, addonName: "Plex")
+        let confirmed = NuvioStream(url: "https://example.test/ep", name: "Show S01E02 1080p", description: nil, addonName: "Torrentio")
+        let untagged = NuvioStream(url: "https://example.test/x", name: "1080p WEB-DL", description: nil, addonName: "Other")
+        let candidates = StreamPickerListBuilder.recommendationCandidates(
+            [plex, confirmed, untagged], episodeTarget: target, ownedLibraries: ["Plex"]
+        )
+        XCTAssertEqual(candidates.map(\.id), [plex.id, confirmed.id])
+        XCTAssertEqual(
+            StreamPickerListBuilder.recommendationCandidates([plex, untagged], episodeTarget: nil, ownedLibraries: []).count, 2
+        )
     }
 }
