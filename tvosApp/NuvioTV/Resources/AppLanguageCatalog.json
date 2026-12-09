@@ -32210,7 +32210,9 @@
     "watched_accessibility": "Watched",
     "watched_repeat_count_accessibility": "Watched %d times",
     "tvos_settings_details_poster": "Show Poster",
-    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens"
+    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
+    "person_from_your_history": "From your history",
+    "person_history_watched_episodes": "%d ep."
   },
   "es": {
     "about_check_updates": "Buscar actualizaciones",
@@ -35788,7 +35790,9 @@
     "watched_accessibility": "Visto",
     "watched_repeat_count_accessibility": "Visto %d veces",
     "tvos_settings_details_poster": "Show Poster",
-    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens"
+    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
+    "person_from_your_history": "De tu historial",
+    "person_history_watched_episodes": "%d ep."
   },
   "es-419": {
     "about_check_updates": "Buscar actualizaciones",
@@ -39366,7 +39370,9 @@
     "watched_accessibility": "Visto",
     "watched_repeat_count_accessibility": "Visto %d veces",
     "tvos_settings_details_poster": "Show Poster",
-    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens"
+    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
+    "person_from_your_history": "De tu historial",
+    "person_history_watched_episodes": "%d ep."
   },
   "fr": {
     "about_check_updates": "Vérifier les mises à jour",
@@ -85902,7 +85908,9 @@
     "watched_accessibility": "Assistido",
     "watched_repeat_count_accessibility": "Assistido %d vezes",
     "tvos_settings_details_poster": "Show Poster",
-    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens"
+    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
+    "person_from_your_history": "Do seu histórico",
+    "person_history_watched_episodes": "%d ep."
   },
   "pt-PT": {
     "about_check_updates": "Procurar atualizações",
@@ -89480,7 +89488,9 @@
     "watched_accessibility": "Visto",
     "watched_repeat_count_accessibility": "Visto %d vezes",
     "tvos_settings_details_poster": "Show Poster",
-    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens"
+    "tvos_settings_details_poster_subtitle": "Show the title's poster beside the movie information on Details screens",
+    "person_from_your_history": "Do seu histórico",
+    "person_history_watched_episodes": "%d ep."
   },
   "ro": {
     "about_check_updates": "Verifică actualizările",

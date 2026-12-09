@@ -480,6 +480,9 @@ struct PersonBrowseView: View {
     private static func makeRails(from detail: ScenePersonDetail?) -> [TmdbNetworkBrowseRail] {
         guard let detail else { return [] }
         var list: [TmdbNetworkBrowseRail] = []
+        if let history = PersonWatchHistoryRail.make(from: detail, watchedItems: WatchedStore.visibleItems()) {
+            list.append(history)
+        }
         if !detail.movies.isEmpty {
             list.append(
                 TmdbNetworkBrowseRail(
@@ -548,8 +551,9 @@ struct PersonBrowseView: View {
                             NetworkBrowseRail(
                                 rail: rail,
                                 externalFocus: $focusedCardID,
-                                // Whom the voice actor plays in each title.
-                                alwaysShowLabels: person.hasAniListPage,
+                                // Whom the voice actor plays in each title; whom the actor
+                                // played in the titles the user watched.
+                                alwaysShowLabels: person.hasAniListPage || rail.id == PersonWatchHistoryRail.railID,
                                 movesByCA: true,
                                 onFocusRail: {
                                     railTops.move(to: rail.id, margin: TVBrowsePageMove.margin, toTop: rail.id == rails.first?.id)
@@ -582,8 +586,8 @@ struct PersonBrowseView: View {
                 placeholderFocusAnchor
             }
         }
-        .defaultFocusIfAvailable($focusedCardID, rails.first?.items.first?.id)
-        .onChange(of: rails.first?.items.first?.id) { _, newFirstID in
+        .defaultFocusIfAvailable($focusedCardID, rails.first?.items.first?.focusID)
+        .onChange(of: rails.first?.items.first?.focusID) { _, newFirstID in
             if focusedCardID == nil, let newFirstID {
                 focusedCardID = newFirstID
             }
@@ -604,7 +608,7 @@ struct PersonBrowseView: View {
                 rails = Self.makeRails(from: loaded)
             }
             isLoading = false
-            if focusedCardID == nil, let firstID = rails.first?.items.first?.id {
+            if focusedCardID == nil, let firstID = rails.first?.items.first?.focusID {
                 focusedCardID = firstID
             }
         }
@@ -827,7 +831,7 @@ struct ProductionBrowseCard: View {
     var body: some View {
         if let externalFocus {
             cardButton
-                .focused(externalFocus, equals: title.id)
+                .focused(externalFocus, equals: title.focusID)
         } else {
             cardButton
         }
