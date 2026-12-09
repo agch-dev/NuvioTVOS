@@ -343,8 +343,8 @@ final class RecommendedStreamSortTests: XCTestCase {
     }
 
     func testOwnLibraryComesFirstUnderAllAddOns() {
-        let plex = NuvioStream(url: "https://plex.example.test/file", name: "1080p WEB-DL", description: nil,
-                               addonName: "Plex", videoSize: 3 * 1_073_741_824)
+        let plex = NuvioStream(url: "https://plex.example.test/file", name: "Plex · 4K WEB-DL", description: nil,
+                               addonName: "Plex", videoSize: 14 * 1_073_741_824)
         let convert = NuvioStream(url: "https://plex.example.test/transcode", name: PlexStreamLabel.convertName,
                                   description: "1080p", addonName: "Plex")
         let addon4K = torrent("Movie 2160p WEB-DL HEVC HDR | 14 GB", seeders: 800, id: "4k")
@@ -355,6 +355,7 @@ final class RecommendedStreamSortTests: XCTestCase {
         let suiteName = "RecommendedStreamSortTests.\(UUID().uuidString)"
         let store = UserDefaults(suiteName: suiteName)!
         defer { store.removePersistentDomain(forName: suiteName) }
+        store.set(RecommendedResolutionPreference.highest.rawValue, forKey: SettingsKey.recommendedResolution)
         let context = StreamPickerListBuilder.recommendedContext(
             groups: groups, episodeTarget: nil, preferAV1Sources: nil, capability: .current, store: store
         )
@@ -455,5 +456,24 @@ final class RecommendedStreamSortTests: XCTestCase {
             includeDebrid: false, cachedOnly: false, preserveAddonStreams: false, episodeTarget: target
         )
         XCTAssertEqual(ranked.first?.id, plex.id)
+    }
+
+    func testAnOwnFileBelowThePreferredResolutionCompetesOnMerit() {
+        let plex720 = NuvioStream(url: "https://plex.example.test/720", name: "Plex · 720p",
+                                  description: "Audio: English (AAC Stereo)", addonName: "Plex",
+                                  videoSize: 1_610_612_736)
+        let healthy1080 = torrent("Movie 1080p WEB-DL x264 | 3 GB", seeders: 500, id: "healthy")
+        let starved1080 = torrent("Movie 1080p WEB-DL x264 | 3 GB", seeders: 3, id: "starved")
+        let context = RecommendedStreamScore.Context(
+            resolutionPreference: .fullHD, ownedLibraries: ["Plex"], audioLanguages: ["English"]
+        )
+        XCTAssertEqual(
+            StreamPickerListBuilder.sorted([plex720, healthy1080], by: .recommended, recommendedContext: context).first?.id,
+            healthy1080.id, "A well-seeded source at the preferred resolution beats a lower-resolution own file"
+        )
+        XCTAssertEqual(
+            StreamPickerListBuilder.sorted([plex720, starved1080], by: .recommended, recommendedContext: context).first?.id,
+            plex720.id, "A barely seeded one does not"
+        )
     }
 }

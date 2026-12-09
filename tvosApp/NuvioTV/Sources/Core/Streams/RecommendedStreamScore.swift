@@ -9,6 +9,15 @@ enum RecommendedResolutionPreference: String, CaseIterable, Sendable {
 
     static let `default`: RecommendedResolutionPreference = .highest
 
+    /// The resolution aimed for; Highest aims for 4K.
+    var targetResolution: Int {
+        switch self {
+        case .highest: return 2160
+        case .fullHD: return 1080
+        case .hd: return 720
+        }
+    }
+
     static func configured(in store: UserDefaults) -> RecommendedResolutionPreference {
         store.string(forKey: SettingsKey.recommendedResolution)
             .flatMap(RecommendedResolutionPreference.init(rawValue:)) ?? .default
@@ -50,7 +59,10 @@ enum RecommendedResolutionPreference: String, CaseIterable, Sendable {
 /// a sensible size can beat a huge, barely seeded file.
 ///
 /// Rough weights, in points:
-/// - The viewer's own libraries (Plex, Jellyfin, Emby, network shares): +200.
+/// - The viewer's own libraries (Plex, Jellyfin, Emby, network shares): +200
+///   at or above the preferred resolution, so they come first. Below it only
+///   +35: a source at the preferred resolution then wins when it is cached, or
+///   has enough seeders (about 15 or more) and a sensible size.
 /// - Resolution, against the preferred one: 0–100.
 /// - Seeders, for torrents that aren't cached: −15 (none) to +15 (1000+).
 ///   Cached and direct links: +10.
@@ -81,6 +93,7 @@ enum RecommendedStreamScore {
     }
 
     static let ownedLibraryBoost: Double = 200
+    static let ownedLibraryBelowTargetBoost: Double = 35
     static let badStreamPenalty: Double = -1_000
 
     static func score(
@@ -93,7 +106,10 @@ enum RecommendedStreamScore {
     ) -> Double {
         var total: Double = 0
         if isBad { total += badStreamPenalty }
-        if isOwnedLibraryFile(stream, context: context) { total += ownedLibraryBoost }
+        if isOwnedLibraryFile(stream, context: context) {
+            total += resolution >= context.resolutionPreference.targetResolution
+                ? ownedLibraryBoost : ownedLibraryBelowTargetBoost
+        }
         total += context.resolutionPreference.points(forResolution: resolution)
         total += availabilityPoints(stream)
         total += sizePoints(bytes: StreamPickerListBuilder.sizeBytes(for: stream),
