@@ -415,6 +415,8 @@ enum SettingsKey {
     static let streamSortOption = "nuvio.tv.settings.playback.streamSortOption"
     /// Local picker preference; the shared stream sort contract does not know this mode.
     static let recommendedStreamSort = "nuvio.tv.streamPicker.recommendedSort"
+    /// The resolution Nuvio Recommended aims for (`RecommendedResolutionPreference`).
+    static let recommendedResolution = "nuvio.tv.streamPicker.recommendedResolution"
     static let streamBadgeRules = "nuvio.tv.settings.playback.streamBadgeRules"
     static let showFileSizeBadges = "nuvio.tv.settings.playback.showFileSizeBadges"
     static let showAddonLogo = "nuvio.tv.settings.playback.showAddonLogo"
@@ -14021,6 +14023,7 @@ private struct PlaybackSettingsView: View {
     @AppStorage(SettingsKey.preserveAddonStreamOrder) private var preserveAddonStreamOrder = false
     @AppStorage(SettingsKey.streamSortOption) private var streamSortOption = StreamSortOption.quality.rawValue
     @AppStorage(SettingsKey.recommendedStreamSort) private var recommendedStreamSort = false
+    @AppStorage(SettingsKey.recommendedResolution) private var recommendedResolution = RecommendedResolutionPreference.default.rawValue
     @AppStorage(SettingsKey.autoPlayNext) private var autoPlayNext = true
     @AppStorage(SettingsKey.autoSkipIntro) private var autoSkipIntro = false
     @AppStorage(SettingsKey.autoSkipRecap) private var autoSkipRecap = false
@@ -14754,6 +14757,18 @@ private struct PlaybackSettingsView: View {
                     isOn: $recommendedStreamSort,
                     accentColor: accentColor
                 )
+
+                SettingsOptionRow(
+                    title: L10n.string("stream_sort_recommended_resolution", fallback: "Recommended Resolution"),
+                    subtitle: L10n.string(
+                        "stream_sort_recommended_resolution_subtitle",
+                        fallback: "The resolution Nuvio Recommended aims for. It also weighs seeders, file size, audio language (from Audio Language), release type, HDR and audio, and puts your own libraries (Plex, Jellyfin, network shares) first."
+                    ),
+                    selection: $recommendedResolution,
+                    options: RecommendedResolutionPreference.allCases.map(\.rawValue),
+                    accentColor: accentColor
+                )
+                .disabled(!recommendedStreamSort)
 
                 SettingsToggleRow(
                     title: L10n.string("tvos_settings_cached_only", fallback: "Cached Only"),

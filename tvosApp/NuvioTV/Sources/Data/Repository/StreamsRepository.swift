@@ -281,7 +281,13 @@ final class StreamsRepository: ObservableObject {
     /// open, after the other owned groups (SMB, Jellyfin) and before the
     /// add-ons.
     private func addPlexStreams(whenFinished lookup: Task<Bool, Never>, requestKey: String, videoId: String, run: Int) {
+        latePlexRequestKey = requestKey
         Task { [weak self] in
+            defer {
+                if let self, self.latePlexRequestKey == requestKey, self.discoveryRun == run {
+                    self.latePlexRequestKey = nil
+                }
+            }
             guard await lookup.value, let self, self.isCurrentRun(run, requestKey: requestKey) else { return }
             let tracks = await self.plexTracks(videoId: videoId)
             guard self.isCurrentRun(run, requestKey: requestKey),
@@ -310,6 +316,10 @@ final class StreamsRepository: ObservableObject {
             )
         }
     }
+
+    /// The request whose Plex lookup outlasted the stream list's wait and is
+    /// still running; automatic selection waits for it (`collectStreamGroups`).
+    private var latePlexRequestKey: String?
 
     private func isCurrentRun(_ run: Int, requestKey: String) -> Bool {
         discoveryRun == run && activeRequestKey == requestKey && state.requestKey == requestKey
@@ -393,6 +403,20 @@ final class StreamsRepository: ObservableObject {
         episode: Int? = nil,
         forceRefresh: Bool = false
     ) async -> [NuvioStream] {
+        await collectStreamGroups(
+            type: type, videoId: videoId, season: season, episode: episode, forceRefresh: forceRefresh
+        ).flatMap(\.streams)
+    }
+
+    /// `collectStreams` with each add-on's group kept, so automatic selection
+    /// can tell the viewer's own libraries (Plex, Jellyfin...) from add-ons.
+    func collectStreamGroups(
+        type: String,
+        videoId: String,
+        season: Int? = nil,
+        episode: Int? = nil,
+        forceRefresh: Bool = false
+    ) async -> [AddonStreamGroup] {
         let se = (season == nil && episode == nil)
             ? Self.seasonEpisode(fromVideoId: videoId)
             : (season, episode)
@@ -406,11 +430,14 @@ final class StreamsRepository: ObservableObject {
         let startTime = Date()
 
         // Wait until this key is no longer loading (or a newer key took over).
+        // A Plex lookup still running is waited for too: the viewer's own file
+        // should not lose to an add-on that merely answered first.
         while !Task.isCancelled {
             let snapshot = state
-            if snapshot.requestKey == key, snapshot.hasResolvedTargets {
+            let plexPending = latePlexRequestKey == key
+            if snapshot.requestKey == key, snapshot.hasResolvedTargets, !plexPending {
                 if !snapshot.isAnyLoading {
-                    return snapshot.allStreams
+                    return snapshot.groups
                 }
 
                 let hasPlayable = snapshot.allStreams.contains { !$0.isNotPlayable && ($0.url != nil || $0.infoHash != nil) }
@@ -419,13 +446,13 @@ final class StreamsRepository: ObservableObject {
                         firstPlayableTime = Date()
                     } else if let first = firstPlayableTime, Date().timeIntervalSince(first) >= playableGracePeriod {
                         print("[StreamsRepo] Early return for key=\(key) with \(snapshot.allStreams.count) streams (grace period elapsed, avoiding hung providers).")
-                        return snapshot.allStreams
+                        return snapshot.groups
                     }
                 }
             }
             if Date().timeIntervalSince(startTime) >= maxWaitTimeout {
                 print("[StreamsRepo] Max wait timeout reached for key=\(key) (\(snapshot.allStreams.count) streams).")
-                return snapshot.requestKey == key ? snapshot.allStreams : []
+                return snapshot.requestKey == key ? snapshot.groups : []
             }
             if activeRequestKey != key, snapshot.requestKey != key {
                 // A different search replaced ours mid-wait; return whatever
@@ -434,7 +461,7 @@ final class StreamsRepository: ObservableObject {
             }
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
-        return state.requestKey == key ? state.allStreams : []
+        return state.requestKey == key ? state.groups : []
     }
 
     /// Whether any enabled add-on has a stream for this title or episode.
@@ -528,6 +555,7 @@ final class StreamsRepository: ObservableObject {
         guard !Task.isCancelled else { return }
         discoveryRun &+= 1
         let run = discoveryRun
+        latePlexRequestKey = nil
         // A title in a Plex library too large to sync is looked up while due
         // syncs run. A lookup slower than the wait adds its streams later.
         let lookupStarted = Date()

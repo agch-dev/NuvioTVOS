@@ -3902,13 +3902,16 @@ struct ContentView: View {
                 allowsMismatch: Self.allowsEpisodeMismatch(type: type, contentId: contentId)
             )
         }()
-        let streams = await StreamsRepository.shared.collectStreams(
+        // Groups, not a flat list: automatic selection must know which sources
+        // are the viewer's own libraries (Plex, Jellyfin...) to put them first.
+        let streamGroups = await StreamsRepository.shared.collectStreamGroups(
             type: type,
             videoId: contentId,
             season: resolvedEpisodeTarget?.season,
             episode: resolvedEpisodeTarget?.episode,
             forceRefresh: forceRefresh || !excludingURLs.isEmpty
         )
+        let streams = streamGroups.flatMap(\.streams)
         guard !streams.isEmpty else { return nil }
 
         let store = ProfileSettings.store(for: profileId)
@@ -3937,6 +3940,7 @@ struct ContentView: View {
         let subtitleLanguages = matchSubtitles && !useTopResult && !preserveAddonOrder ? languages : []
         let ranked = StreamPickerListBuilder.automaticStreams(
             streams: streams,
+            groups: streamGroups,
             sortOption: StreamSortOption.configured(in: store),
             includeDebrid: includeDebridOrTorrent,
             cachedOnly: cachedOnly,
