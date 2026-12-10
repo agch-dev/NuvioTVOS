@@ -382,6 +382,8 @@ struct NetworkBrowseRail: View, Equatable {
     var onFocusRail: (() -> Void)? = nil
     /// An extra long-press entry for a card ("Episodes with <person>" on a person's page).
     var menuAction: ((RelatedTitle) -> TitleMenuExtraAction?)? = nil
+    /// The card whose watched mark is being updated (a spinner in place of its mark).
+    var updatingFocusID: String? = nil
     let onSelect: (RelatedTitle) -> Void
 
     @State private var focusedIndex = 0
@@ -396,6 +398,7 @@ struct NetworkBrowseRail: View, Equatable {
             && (lhs.externalFocus == nil) == (rhs.externalFocus == nil)
             && lhs.alwaysShowLabels == rhs.alwaysShowLabels
             && lhs.movesByCA == rhs.movesByCA
+            && lhs.updatingFocusID == rhs.updatingFocusID
     }
 
     var body: some View {
@@ -418,6 +421,7 @@ struct NetworkBrowseRail: View, Equatable {
                                 title: title,
                                 alwaysShowLabels: alwaysShowLabels,
                                 externalFocus: externalFocus,
+                                isUpdating: updatingFocusID == title.focusID,
                                 onFocus: {
                                     if focusedIndex != index { focusedIndex = index }
                                     onFocusRail?()
@@ -442,6 +446,7 @@ struct NetworkBrowseRail: View, Equatable {
                                 title: title,
                                 alwaysShowLabels: alwaysShowLabels,
                                 externalFocus: externalFocus,
+                                isUpdating: updatingFocusID == title.focusID,
                                 menuAction: menuAction?(title),
                                 onSelect: {
                                     onSelect(title)
@@ -475,6 +480,8 @@ struct PersonBrowseView: View {
     @State private var rails: [TmdbNetworkBrowseRail] = []
     /// How much of the person's acting work the user watched (TMDB people only).
     @State private var completion: PersonCompletion? = nil
+    /// The focused card while the page catches up with a watched mark (it shows a spinner).
+    @State private var updatingCardID: String? = nil
     /// An AniList title's voice actor or character, from AniList instead of TMDB.
     @State private var aniListPage: AniListPeople.Page? = nil
     @State private var isLoading = true
@@ -652,6 +659,7 @@ struct PersonBrowseView: View {
                                     railTops.move(to: rail.id, margin: TVBrowsePageMove.margin, toTop: rail.id == rails.first?.id)
                                 },
                                 menuAction: rail.id == "movies" ? nil : { episodesMenuAction(for: $0) },
+                                updatingFocusID: rail.items.contains { $0.focusID == updatingCardID } ? updatingCardID : nil,
                                 onSelect: onSelect
                             )
                             .equatable()
@@ -698,13 +706,19 @@ struct PersonBrowseView: View {
     /// kept. Waits a moment first: a sync marks many titles in a burst, each bumping the signal.
     private func refreshWatched() async {
         guard let loaded = detail, !person.hasAniListPage, !isLoading else { return }
-        try? await Task.sleep(for: .milliseconds(400))
+        // The card just marked from its menu keeps focus: it shows a spinner meanwhile.
+        withAnimation(.easeOut(duration: 0.15)) { updatingCardID = focusedCardID }
+        try? await Task.sleep(for: .milliseconds(250))
+        // A newer change took over (and set its own spinner).
         guard !Task.isCancelled else { return }
         let made = await Self.makeRails(from: loaded)
-        guard !Task.isCancelled, made.rails != rails || made.completion != completion else { return }
-        rails = made.rails
-        completion = made.completion
-        keepFocus(in: made.rails)
+        guard !Task.isCancelled else { return }
+        if made.rails != rails || made.completion != completion {
+            rails = made.rails
+            completion = made.completion
+            keepFocus(in: made.rails)
+        }
+        withAnimation(.easeOut(duration: 0.15)) { updatingCardID = nil }
     }
 
     /// The focused card can leave its rail (a title finished leaves "To complete"): focus
@@ -937,6 +951,8 @@ struct ProductionBrowseCard: View {
     var externalFocus: FocusState<String?>.Binding?
     var onFocus: (() -> Void)?
     var menuAction: TitleMenuExtraAction?
+    /// Its watched mark is being updated: a spinner where the mark goes.
+    var isUpdating = false
     let onSelect: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -960,6 +976,7 @@ struct ProductionBrowseCard: View {
         title: RelatedTitle,
         alwaysShowLabels: Bool = false,
         externalFocus: FocusState<String?>.Binding? = nil,
+        isUpdating: Bool = false,
         onFocus: (() -> Void)? = nil,
         menuAction: TitleMenuExtraAction? = nil,
         onSelect: @escaping () -> Void
@@ -967,6 +984,7 @@ struct ProductionBrowseCard: View {
         self.title = title
         self.alwaysShowLabels = alwaysShowLabels
         self.externalFocus = externalFocus
+        self.isUpdating = isUpdating
         self.onFocus = onFocus
         self.menuAction = menuAction
         self.onSelect = onSelect
@@ -1064,7 +1082,16 @@ struct ProductionBrowseCard: View {
     /// On a person's page: a check on a watched title, a bar on a series partly watched.
     @ViewBuilder
     private var completionMark: some View {
-        if let completion = title.completion, completion > 0 {
+        if isUpdating {
+            ProgressView()
+                .tint(.white)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Color.black.opacity(0.6)))
+                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                .padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .transition(.opacity)
+        } else if let completion = title.completion, completion > 0 {
             if completion >= 1 {
                 WatchedCheckmarkIcon(size: 38)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
