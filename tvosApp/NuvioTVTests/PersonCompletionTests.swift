@@ -137,22 +137,28 @@ final class PersonCompletionTests: XCTestCase {
             movies: (1...60).map { movie($0, "Movie \($0)", order: 0) }
         )
 
-        // The goal is capped at 15 points: 12 leads are 80% of it.
-        let twelve = try XCTUnwrap(PersonCompletion.make(
-            from: detail, watchedItems: (1...12).map(watchedMovie), today: today
+        // 60 points of work ask for 15 × √4 = 30: 23 leads are past 75% of it.
+        let most = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: (1...23).map(watchedMovie), today: today
         ))
-        XCTAssertEqual(twelve.fanGoal, 15)
-        XCTAssertEqual(twelve.fanFraction, 0.8, accuracy: 0.001)
-        XCTAssertEqual(twelve.level, .superfan)
-        XCTAssertEqual(twelve.fraction, 0.2, accuracy: 0.001)
-        XCTAssertNil(twelve.titlesToNextLevel)
-        XCTAssertFalse(twelve.isComplete)
+        XCTAssertEqual(most.fanGoal, 30, accuracy: 0.001)
+        XCTAssertEqual(most.level, .superfan)
+        XCTAssertEqual(most.fraction, 23.0 / 60.0, accuracy: 0.001)
+        XCTAssertNil(most.titlesToNextLevel)
+        XCTAssertFalse(most.isComplete)
 
-        let ten = try XCTUnwrap(PersonCompletion.make(
-            from: detail, watchedItems: (1...10).map(watchedMovie), today: today
+        let fifteen = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: (1...15).map(watchedMovie), today: today
         ))
-        XCTAssertEqual(ten.level, .fan)
-        XCTAssertEqual(ten.titlesToNextLevel, 2) // 11.25 points for 75%
+        XCTAssertEqual(fifteen.level, .fan)
+        XCTAssertEqual(fifteen.titlesToNextLevel, 8) // 22.5 points for 75%
+    }
+
+    func testTheFanGoalGrowsSlowerThanTheCareer() {
+        XCTAssertEqual(PersonCompletion.fanGoal(totalWeight: 9), 9)
+        XCTAssertEqual(PersonCompletion.fanGoal(totalWeight: 15), 15)
+        XCTAssertEqual(PersonCompletion.fanGoal(totalWeight: 35), 22.9, accuracy: 0.05)
+        XCTAssertEqual(PersonCompletion.fanGoal(totalWeight: 80), 34.6, accuracy: 0.05)
     }
 
     func testRolesWeighByCastOrderAndEpisodes() {

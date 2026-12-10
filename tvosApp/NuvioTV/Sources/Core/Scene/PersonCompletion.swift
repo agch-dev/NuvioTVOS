@@ -9,7 +9,8 @@ import Foundation
 ///   lead role takes the whole run.
 /// - **Fan level** (Curious, Fan, Superfan): how much of the work that matters the user watched.
 ///   Each title weighs by the person's role in it (a lead 1, a supporting role 0.6, a cameo
-///   0.25), the goal is capped at `fanGoalCap` points so a huge career can still be mastered,
+///   0.25). The goal grows with the career, but only as its square root past `fanGoalBase`
+///   points, so a long career asks for more than a short one and can still be mastered;
 ///   and Fan and Superfan also need a minimum of points from lead and supporting roles (about
 ///   three and eight leads), so watching the few titles of a short career doesn't make a
 ///   Superfan.
@@ -116,8 +117,9 @@ struct PersonCompletion: Equatable, Sendable {
         var points: Double { role.weight * progress }
     }
 
-    /// The most points the fan level asks for: about fifteen leads, however long the career.
-    static let fanGoalCap: Double = 15
+    /// Up to this many points the fan goal is the whole career; past it the goal grows as the
+    /// square root: 35 points of work ask for 23, 80 for 35.
+    static let fanGoalBase: Double = 15
 
     /// The counted titles, in the order of the person's credits.
     let entries: [Entry]
@@ -137,7 +139,11 @@ struct PersonCompletion: Equatable, Sendable {
 
     var points: Double { entries.reduce(0) { $0 + $1.points } }
     var notablePoints: Double { entries.filter(\.role.isNotable).reduce(0) { $0 + $1.points } }
-    var fanGoal: Double { min(entries.reduce(0) { $0 + $1.role.weight }, Self.fanGoalCap) }
+    var fanGoal: Double { Self.fanGoal(totalWeight: entries.reduce(0) { $0 + $1.role.weight }) }
+
+    static func fanGoal(totalWeight: Double) -> Double {
+        totalWeight <= fanGoalBase ? totalWeight : fanGoalBase * (totalWeight / fanGoalBase).squareRoot()
+    }
     /// The share of the fan goal reached, for the levels bar.
     var fanFraction: Double { fanGoal == 0 ? 0 : min(points / fanGoal, 1) }
 
