@@ -277,8 +277,21 @@ final class TmdbSceneCastProvider: SceneCastProviding {
         var movies: [ScenePersonMediaCredit] = []
         var series: [ScenePersonMediaCredit] = []
         
-        // Sort all credits by popularity descending
-        let allCredits = (payload.combinedCredits?.cast ?? []).sorted { ($0.popularity ?? 0) > ($1.popularity ?? 0) }
+        // Most recent first (TMDB dates are "YYYY-MM-DD", so string order is date order).
+        // Undated credits go last; ties fall back to popularity.
+        func creditDate(_ item: TmdbCombinedCreditCastItemPayload) -> String? {
+            let raw = item.mediaType == "tv" ? item.firstAirDate : (item.releaseDate ?? item.firstAirDate)
+            guard let raw, !raw.isEmpty else { return nil }
+            return raw
+        }
+        let allCredits = (payload.combinedCredits?.cast ?? []).sorted { lhs, rhs in
+            switch (creditDate(lhs), creditDate(rhs)) {
+            case let (l?, r?) where l != r: return l > r
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return (lhs.popularity ?? 0) > (rhs.popularity ?? 0)
+            }
+        }
         
         for item in allCredits {
             let isTv = item.mediaType == "tv"
