@@ -4,8 +4,8 @@ import XCTest
 final class PersonCompletionTests: XCTestCase {
     private let today = Date(timeIntervalSince1970: 1_765_000_000) // 2025-12-06
 
-    private func movie(_ id: Int, _ title: String, character: String? = "Someone", date: String? = "2015-01-01", genres: [Int] = [18]) -> ScenePersonMediaCredit {
-        ScenePersonMediaCredit(tmdbId: id, title: title, mediaType: "movie", character: character, genreIds: genres, releaseDate: date)
+    private func movie(_ id: Int, _ title: String, character: String? = "Someone", date: String? = "2015-01-01", genres: [Int] = [18], order: Int? = nil) -> ScenePersonMediaCredit {
+        ScenePersonMediaCredit(tmdbId: id, title: title, mediaType: "movie", character: character, genreIds: genres, releaseDate: date, castOrder: order)
     }
 
     private func series(_ id: Int, _ title: String, episodes: Int, character: String? = "Someone", date: String? = "2012-10-10", genres: [Int] = [18]) -> ScenePersonMediaCredit {
@@ -75,12 +75,16 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(completion.entries.map(\.progress), [1, 0, 0.25, 1])
         XCTAssertEqual(completion.watched, 2.25, accuracy: 0.001)
         XCTAssertEqual(completion.fraction, 0.5625, accuracy: 0.001)
-        XCTAssertEqual(completion.level, .fan)
-        XCTAssertEqual(completion.titlesToNextLevel, 1) // 3 of 4 for Superfan
+        // Arrow (4 episodes) is a supporting role, Supergirl (1) a guest spot:
+        // 1 + 0.6 × 0.25 + 0.25 = 1.4 of 2.85 points, short of Fan's half and 2 notable points.
+        XCTAssertEqual(completion.points, 1.4, accuracy: 0.001)
+        XCTAssertEqual(completion.fanGoal, 2.85, accuracy: 0.001)
+        XCTAssertEqual(completion.level, .curious)
+        XCTAssertEqual(completion.titlesToNextLevel, 1) // Brooklyn
         XCTAssertEqual(completion.entries[2].remainingEpisodes, 3)
     }
 
-    func testToCompleteListsTheShortestFirst() throws {
+    func testToCompleteListsTheBiggestRolesThenTheShortestFirst() throws {
         let detail = ScenePersonDetail(
             id: 1,
             name: "Emily Bett Rickards",
@@ -92,28 +96,92 @@ final class PersonCompletionTests: XCTestCase {
             PersonCompletion.make(from: detail, watchedItems: [watchedMovie(2)], today: today)
         )
 
-        XCTAssertEqual(completion.toComplete.map(\.credit.title), ["Blood Rush", "Brooklyn", "Vixen", "Arrow"])
+        // Leads (Brooklyn, Vixen, Arrow) before Blood Rush's guest spot, the shortest first.
+        XCTAssertEqual(completion.toComplete.map(\.credit.title), ["Brooklyn", "Vixen", "Arrow", "Blood Rush"])
     }
 
-    func testLevels() throws {
+    func testAShortCareerIsCompletedButNeverMakesASuperfan() throws {
         let detail = ScenePersonDetail(
             id: 1,
             name: "Someone",
             movies: (1...4).map { movie($0, "Movie \($0)") }
         )
-        func level(watching ids: [Int]) throws -> PersonCompletion.Level {
-            try XCTUnwrap(PersonCompletion.make(from: detail, watchedItems: ids.map(watchedMovie), today: today)).level
+        func completion(watching ids: [Int]) throws -> PersonCompletion {
+            try XCTUnwrap(PersonCompletion.make(from: detail, watchedItems: ids.map(watchedMovie), today: today))
         }
 
-        XCTAssertEqual(try level(watching: []), .none)
-        XCTAssertEqual(try level(watching: [1]), .curious)
-        XCTAssertEqual(try level(watching: [1, 2]), .fan)
-        XCTAssertEqual(try level(watching: [1, 2, 3]), .superfan)
-        XCTAssertEqual(try level(watching: [1, 2, 3, 4]), .completionist)
+        XCTAssertEqual(try completion(watching: []).level, .none)
+        XCTAssertEqual(try completion(watching: [1]).level, .curious)
+        XCTAssertEqual(try completion(watching: [1, 2]).level, .fan)
+        // 75% of the goal, but Superfan needs 5 points of lead and supporting roles.
+        XCTAssertEqual(try completion(watching: [1, 2, 3]).level, .fan)
+        let all = try completion(watching: [1, 2, 3, 4])
+        XCTAssertEqual(all.level, .fan)
+        XCTAssertTrue(all.isComplete)
+        XCTAssertFalse(try completion(watching: [1, 2, 3]).isComplete)
 
-        let none = try XCTUnwrap(PersonCompletion.make(from: detail, watchedItems: [], today: today))
+        let none = try completion(watching: [])
         XCTAssertEqual(none.titlesToNextLevel, 1)
         XCTAssertFalse(none.hasProgress)
+        // Superfan is out of reach.
+        XCTAssertNil(try completion(watching: [1, 2]).titlesToNextLevel)
+        XCTAssertEqual(try completion(watching: [1, 2]).titlesLeft, 2)
+    }
+
+    func testALongCareerMakesASuperfanWithoutWatchingItAll() throws {
+        let detail = ScenePersonDetail(
+            id: 1,
+            name: "Someone",
+            movies: (1...60).map { movie($0, "Movie \($0)", order: 0) }
+        )
+
+        // The goal is capped at 15 points: 12 leads are 80% of it.
+        let twelve = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: (1...12).map(watchedMovie), today: today
+        ))
+        XCTAssertEqual(twelve.fanGoal, 15)
+        XCTAssertEqual(twelve.fanFraction, 0.8, accuracy: 0.001)
+        XCTAssertEqual(twelve.level, .superfan)
+        XCTAssertEqual(twelve.fraction, 0.2, accuracy: 0.001)
+        XCTAssertNil(twelve.titlesToNextLevel)
+        XCTAssertFalse(twelve.isComplete)
+
+        let ten = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: (1...10).map(watchedMovie), today: today
+        ))
+        XCTAssertEqual(ten.level, .fan)
+        XCTAssertEqual(ten.titlesToNextLevel, 2) // 11.25 points for 75%
+    }
+
+    func testRolesWeighByCastOrderAndEpisodes() {
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: 0), .lead)
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: 2), .lead)
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: 3), .supporting)
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: 8), .supporting)
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: 9), .minor)
+        XCTAssertEqual(PersonCompletion.Role.movie(castOrder: nil), .lead)
+        XCTAssertEqual(PersonCompletion.Role.series(episodes: 156), .lead)
+        XCTAssertEqual(PersonCompletion.Role.series(episodes: 8), .lead)
+        XCTAssertEqual(PersonCompletion.Role.series(episodes: 5), .supporting)
+        XCTAssertEqual(PersonCompletion.Role.series(episodes: 2), .minor)
+    }
+
+    func testCameosAloneDontMakeAFan() throws {
+        // Four leads and twenty cameos (20th in the cast); the user watched every cameo.
+        let leads = (1...4).map { movie($0, "Lead \($0)", order: 0) }
+        let cameos = (5...24).map { movie($0, "Cameo \($0)", order: 20) }
+        let detail = ScenePersonDetail(id: 1, name: "Someone", movies: leads + cameos)
+
+        let completion = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: (5...24).map(watchedMovie), today: today
+        ))
+
+        // 5 of 9 points: over half the goal, but none of it from a real part.
+        XCTAssertEqual(completion.points, 5, accuracy: 0.001)
+        XCTAssertEqual(completion.fanGoal, 9, accuracy: 0.001)
+        XCTAssertEqual(completion.level, .curious)
+        XCTAssertEqual(completion.titlesToNextLevel, 2)
+        XCTAssertEqual(completion.toComplete.map(\.credit.title), ["Lead 1", "Lead 2", "Lead 3", "Lead 4"])
     }
 
     func testSeriesMarkedWatchedAsAWholeIsComplete() throws {
@@ -122,7 +190,8 @@ final class PersonCompletionTests: XCTestCase {
 
         let completion = try XCTUnwrap(PersonCompletion.make(from: detail, watchedItems: [whole], today: today))
 
-        XCTAssertEqual(completion.level, .completionist)
+        XCTAssertTrue(completion.isComplete)
+        XCTAssertEqual(completion.level, .curious) // one lead isn't enough for Fan
         XCTAssertNil(completion.titlesToNextLevel)
     }
 
@@ -217,7 +286,7 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertNil(PersonCompletion.make(from: detail, watchedItems: [], today: today))
     }
 
-    func testToCompleteRailShowsFromSuperfanOn() throws {
+    func testToCompleteRailShowsOnceMostTitlesAreWatched() throws {
         let detail = ScenePersonDetail(
             id: 1,
             name: "Emily Bett Rickards",
@@ -240,25 +309,26 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(curious.level, .curious)
         XCTAssertNil(PersonCompletionRail.make(from: curious))
 
-        // 3.75 of 5 = 75%: Superfan.
-        let superfan = try XCTUnwrap(PersonCompletion.make(
+        // 3.75 of 5 titles = 75%: the rail shows, though a short career is only a Fan.
+        let fan = try XCTUnwrap(PersonCompletion.make(
             from: detail,
             watchedItems: [watchedMovie(2), watchedMovie(3), watchedEpisode(10, 1, 1)]
                 + (1...12).map { watchedEpisode(11, 1, $0) }
                 + [watchedEpisode(10, 1, 2), watchedEpisode(10, 1, 3)],
             today: today
         ))
-        XCTAssertEqual(superfan.level, .superfan)
-        let rail = try XCTUnwrap(PersonCompletionRail.make(from: superfan))
+        XCTAssertEqual(fan.level, .fan)
+        let rail = try XCTUnwrap(PersonCompletionRail.make(from: fan))
 
         XCTAssertEqual(rail.id, PersonCompletionRail.railID)
-        XCTAssertEqual(rail.items.map(\.name), ["Arrow", "Brooklyn"])
+        // Brooklyn's lead before Arrow's recurring role.
+        XCTAssertEqual(rail.items.map(\.name), ["Brooklyn", "Arrow"])
         XCTAssertEqual(rail.items.map(\.caption), [
-            "Felicity Smoak  ·  " + L10n.format("person_completion_episodes_left", fallback: "%d ep. left", 1),
-            "Patty McGuire  ·  2015"
+            "Patty McGuire  ·  2015",
+            "Felicity Smoak  ·  " + L10n.format("person_completion_episodes_left", fallback: "%d ep. left", 1)
         ])
-        XCTAssertEqual(rail.items.map(\.completion), [0.75, nil])
-        XCTAssertEqual(rail.items[0].focusID, "complete:tmdb:10")
+        XCTAssertEqual(rail.items.map(\.completion), [nil, 0.75])
+        XCTAssertEqual(rail.items[1].focusID, "complete:tmdb:10")
     }
 
     func testUnwatchedSeriesCaptionCountsThePersonsEpisodes() {
