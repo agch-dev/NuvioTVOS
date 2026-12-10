@@ -136,32 +136,60 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertNil(PersonCompletion.make(from: detail, watchedItems: [], today: today))
     }
 
-    func testToCompleteRailComesAfterSomethingIsWatched() throws {
+    func testToCompleteRailShowsFromSuperfanOn() throws {
         let detail = ScenePersonDetail(
             id: 1,
             name: "Emily Bett Rickards",
-            movies: [ScenePersonMediaCredit(tmdbId: 1, title: "Brooklyn", mediaType: "movie", character: "Patty McGuire", releaseYear: "2015", genreIds: [18], releaseDate: "2015-10-20")],
+            movies: [
+                ScenePersonMediaCredit(tmdbId: 1, title: "Brooklyn", mediaType: "movie", character: "Patty McGuire", releaseYear: "2015", genreIds: [18], releaseDate: "2015-10-20"),
+                movie(2, "Calamity Jane"),
+                movie(3, "Queen of the Ring")
+            ],
             series: [
                 series(10, "Arrow", episodes: 4, character: "Felicity Smoak"),
                 series(11, "Vixen", episodes: 12, character: "Felicity Smoak (voice)")
             ]
         )
-        let untouched = try XCTUnwrap(PersonCompletion.make(from: detail, watchedItems: [], today: today))
-        XCTAssertNil(PersonCompletionRail.make(from: untouched))
+        // 2.25 of 5: a Curious, no rail yet.
+        let curious = try XCTUnwrap(PersonCompletion.make(
+            from: detail,
+            watchedItems: [watchedMovie(2), watchedMovie(3), watchedEpisode(10, 1, 1)],
+            today: today
+        ))
+        XCTAssertEqual(curious.level, .curious)
+        XCTAssertNil(PersonCompletionRail.make(from: curious))
 
-        let started = try XCTUnwrap(
-            PersonCompletion.make(from: detail, watchedItems: [watchedEpisode(10, 1, 1)], today: today)
-        )
-        let rail = try XCTUnwrap(PersonCompletionRail.make(from: started))
+        // 3.75 of 5 = 75%: Superfan.
+        let superfan = try XCTUnwrap(PersonCompletion.make(
+            from: detail,
+            watchedItems: [watchedMovie(2), watchedMovie(3), watchedEpisode(10, 1, 1)]
+                + (1...12).map { watchedEpisode(11, 1, $0) }
+                + [watchedEpisode(10, 1, 2), watchedEpisode(10, 1, 3)],
+            today: today
+        ))
+        XCTAssertEqual(superfan.level, .superfan)
+        let rail = try XCTUnwrap(PersonCompletionRail.make(from: superfan))
 
         XCTAssertEqual(rail.id, PersonCompletionRail.railID)
-        XCTAssertEqual(rail.items.map(\.name), ["Brooklyn", "Arrow", "Vixen"])
+        XCTAssertEqual(rail.items.map(\.name), ["Arrow", "Brooklyn"])
         XCTAssertEqual(rail.items.map(\.caption), [
-            "Patty McGuire  ·  2015",
-            "Felicity Smoak  ·  " + L10n.format("person_completion_episodes_left", fallback: "%d ep. left", 3),
-            "Felicity Smoak (voice)  ·  " + L10n.format("person_history_watched_episodes", fallback: "%d ep.", 12)
+            "Felicity Smoak  ·  " + L10n.format("person_completion_episodes_left", fallback: "%d ep. left", 1),
+            "Patty McGuire  ·  2015"
         ])
-        XCTAssertEqual(rail.items.map(\.completion), [nil, 0.25, nil])
-        XCTAssertEqual(rail.items[1].focusID, "complete:tmdb:10")
+        XCTAssertEqual(rail.items.map(\.completion), [0.75, nil])
+        XCTAssertEqual(rail.items[0].focusID, "complete:tmdb:10")
+    }
+
+    func testUnwatchedSeriesCaptionCountsThePersonsEpisodes() {
+        let entry = PersonCompletion.Entry(
+            credit: series(11, "Vixen", episodes: 12, character: "Felicity Smoak (voice)"),
+            progress: 0,
+            remainingEpisodes: 12,
+            watchedEpisodes: 0
+        )
+        XCTAssertEqual(
+            PersonCompletionRail.caption(for: entry),
+            "Felicity Smoak (voice)  ·  " + L10n.format("person_history_watched_episodes", fallback: "%d ep.", 12)
+        )
     }
 }

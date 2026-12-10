@@ -1,14 +1,15 @@
 import Foundation
 
 /// "To complete": the person's titles the user hasn't finished, the shortest first, as the
-/// last rail of their page. Partly watched series carry their progress bar.
+/// last rail of their page once the user is a Superfan. Partly watched series carry their
+/// progress bar.
 enum PersonCompletionRail {
     static let railID = "complete"
 
-    /// Nil before the user has watched anything of the person's (the rail would only repeat
-    /// the Movies and Series rails), and once everything is watched.
+    /// Only from Superfan on, when the end is in sight: before that the rail would mostly
+    /// repeat the Movies and Series rails. Nil once everything is watched.
     static func make(from completion: PersonCompletion) -> TmdbNetworkBrowseRail? {
-        guard completion.hasProgress else { return nil }
+        guard completion.level >= .superfan else { return nil }
         let items = completion.toComplete.map { entry in
             entry.credit.relatedTitle(
                 caption: caption(for: entry),
