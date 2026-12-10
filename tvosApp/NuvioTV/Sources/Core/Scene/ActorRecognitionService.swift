@@ -61,6 +61,12 @@ actor ActorRecognitionService {
     static let singleFrameConfirmationDistance: Float = 0.48
     static let maskOcclusionGracePeriodSeconds: Double = 4.0
     static let sceneRetentionSeconds: Double = 25.0
+    /// Billing-ordered candidates that get face references. Episode credits list series
+    /// regulars before guest stars, so this must comfortably cover both.
+    static let maxReferenceCandidates: Int = 40
+    /// A reference image that failed (no face, bad download) is not retried before this.
+    static let referenceFailureRetryInterval: TimeInterval = 120
+    static let referenceDownloadTimeout: TimeInterval = 15
 
     nonisolated static func shouldResetTemporalTracking(lastSourceTime: Double, newSourceTime: Double) -> Bool {
         lastSourceTime > 0 && newSourceTime < lastSourceTime &&
@@ -81,6 +87,7 @@ actor ActorRecognitionService {
     private let fallbackFaceDetector: CIDetector?
     private var referencePreparationTasks: [ReferencePreparationKey: InFlightReferencePreparation] = [:]
     private var referenceEnrichmentTasks: [ReferencePreparationKey: InFlightReferencePreparation] = [:]
+    private var failedReferenceImages: [String: Date] = [:] // matcherIdentifier|imageURL -> failure time
     private var trackedActors: [String: TrackedActorInShot] = [:] // candidateId -> TrackedActorInShot
     private var lastShotTimestamp: Double = 0
     private var trackingEpoch: UInt64 = 0
@@ -286,10 +293,10 @@ actor ActorRecognitionService {
         do {
             detections = try await detectFaceCandidates(in: frame.image, isSceneFrame: true)
         } catch {
-            guard trackingEpoch == analysisEpoch else { return .analyzing }
+            guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
             return .unavailable(reason: inferenceFailureReason(stage: "face detection", error: error))
         }
-        guard trackingEpoch == analysisEpoch else { return .analyzing }
+        guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
         
         // 2. Filter out tiny, distorted, or edge-occluded faces (sufficient quality check)
         let imgW = CGFloat(frame.image.width)
@@ -344,10 +351,20 @@ actor ActorRecognitionService {
         )
         let candidateIDs = Set(candidatesByID.keys)
 
-        await ensureReferencesPrepared(candidates: candidates, matcher: matcher)
-        guard trackingEpoch == analysisEpoch else { return .analyzing }
+        // Block only until the first references exist; afterwards missing ones are filled in
+        // the background so a slow photo download never holds up frame analysis.
+        let hasPreparedReferences = !filterReferencesGrouped(
+            await referenceStore.allFeaturesGrouped(matcherIdentifier: matcher.matcherIdentifier),
+            candidateIDs: candidateIDs
+        ).isEmpty
+        await ensureReferencesPrepared(
+            candidates: candidates,
+            matcher: matcher,
+            waitForCompletion: !hasPreparedReferences
+        )
+        guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
         let storedReferencesGrouped = await referenceStore.allFeaturesGrouped(matcherIdentifier: matcher.matcherIdentifier)
-        guard trackingEpoch == analysisEpoch else { return .analyzing }
+        guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
         let referencesGrouped = filterReferencesGrouped(
             storedReferencesGrouped,
             candidateIDs: candidateIDs
@@ -367,10 +384,10 @@ actor ActorRecognitionService {
             if let bundledPipeline, let landmarks = detection.landmarks {
                 do {
                     let embedding = try await bundledPipeline.embedding(for: frame.image, landmarks: landmarks)
-                    guard trackingEpoch == analysisEpoch else { return .analyzing }
+                    guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
                     representation = .coreMLEmbedding(embedding)
                 } catch {
-                    guard trackingEpoch == analysisEpoch else { return .analyzing }
+                    guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
                     return .unavailable(reason: inferenceFailureReason(stage: "face embedding", error: error))
                 }
             } else {
@@ -378,10 +395,10 @@ actor ActorRecognitionService {
                 do {
                     representation = try await matcher.computeFaceRepresentation(for: cropped)
                 } catch {
-                    guard trackingEpoch == analysisEpoch else { return .analyzing }
+                    guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
                     return .unavailable(reason: inferenceFailureReason(stage: "face embedding", error: error))
                 }
-                guard trackingEpoch == analysisEpoch else { return .analyzing }
+                guard trackingEpoch == analysisEpoch, !Task.isCancelled else { return .analyzing }
             }
             
             if let match = matchFace(
@@ -755,13 +772,15 @@ actor ActorRecognitionService {
 
     private func ensureReferencesPrepared(
         candidates: [SceneCastCandidate],
-        matcher: any SceneIdentityMatching
+        matcher: any SceneIdentityMatching,
+        waitForCompletion: Bool = true
     ) async {
         let key = ReferencePreparationKey(
             matcherIdentifier: matcher.matcherIdentifier,
             candidateIDs: Array(Set(candidates.map(\.id))).sorted()
         )
         if let inFlight = referencePreparationTasks[key] {
+            guard waitForCompletion else { return }
             await inFlight.task.value
             clearReferencePreparationTask(key: key, id: inFlight.id)
             return
@@ -777,8 +796,10 @@ actor ActorRecognitionService {
                 matcher: matcher,
                 startedAt: startedAt
             )
+            self.clearReferencePreparationTask(key: key, id: taskID)
         }
         referencePreparationTasks[key] = InFlightReferencePreparation(id: taskID, startedAt: startedAt, task: task)
+        guard waitForCompletion else { return }
         await task.value
         clearReferencePreparationTask(key: key, id: taskID)
     }
@@ -800,7 +821,7 @@ actor ActorRecognitionService {
         startedAt: Date
     ) {
         guard !Task.isCancelled, referenceEnrichmentTasks[key] == nil else { return }
-        guard candidates.prefix(24).contains(where: { $0.allImageURLs.count > 1 }) else { return }
+        guard candidates.prefix(Self.maxReferenceCandidates).contains(where: { $0.allImageURLs.count > 1 }) else { return }
 
         let taskID = UUID()
         let task = Task(priority: .utility) {
@@ -814,7 +835,7 @@ actor ActorRecognitionService {
         candidates: [SceneCastCandidate],
         matcher: any SceneIdentityMatching
     ) async {
-        let prefixCandidates = Array(candidates.prefix(24))
+        let prefixCandidates = Array(candidates.prefix(Self.maxReferenceCandidates))
         await withTaskGroup(of: CastReferenceFeature?.self) { group in
             var inFlight = 0
             let maxConcurrent = 6
@@ -861,7 +882,7 @@ actor ActorRecognitionService {
         candidates: [SceneCastCandidate],
         matcher: any SceneIdentityMatching
     ) async {
-        for candidate in candidates.prefix(24) {
+        for candidate in candidates.prefix(Self.maxReferenceCandidates) {
             guard !Task.isCancelled else { return }
             await Task.yield()
             let imageURLs = candidate.allImageURLs
@@ -891,7 +912,34 @@ actor ActorRecognitionService {
         }
     }
 
+    /// Prepares one reference, remembering images that failed so that frames sampled every
+    /// 1.5 s do not re-download and re-run detection on the same unusable photo.
     private func prepareReferenceFeature(
+        for candidate: SceneCastCandidate,
+        imageURL: URL,
+        imageIndex: Int,
+        matcher: any SceneIdentityMatching
+    ) async -> CastReferenceFeature? {
+        let failureKey = "\(matcher.matcherIdentifier)|\(imageURL.absoluteString)"
+        if let failedAt = failedReferenceImages[failureKey],
+           Date().timeIntervalSince(failedAt) < Self.referenceFailureRetryInterval {
+            return nil
+        }
+        let feature = await prepareReferenceFeatureUncached(
+            for: candidate,
+            imageURL: imageURL,
+            imageIndex: imageIndex,
+            matcher: matcher
+        )
+        if feature == nil, !Task.isCancelled {
+            failedReferenceImages[failureKey] = Date()
+        } else if feature != nil {
+            failedReferenceImages.removeValue(forKey: failureKey)
+        }
+        return feature
+    }
+
+    private func prepareReferenceFeatureUncached(
         for candidate: SceneCastCandidate,
         imageURL: URL,
         imageIndex: Int,
@@ -901,7 +949,9 @@ actor ActorRecognitionService {
 
         let data: Data
         do {
-            let (downloadedData, _) = try await URLSession.shared.data(from: imageURL)
+            var request = URLRequest(url: imageURL)
+            request.timeoutInterval = Self.referenceDownloadTimeout
+            let (downloadedData, _) = try await URLSession.shared.data(for: request)
             data = downloadedData
         } catch {
             guard !Task.isCancelled else { return nil }

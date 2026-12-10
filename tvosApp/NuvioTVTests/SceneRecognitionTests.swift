@@ -664,5 +664,51 @@ final class SceneRecognitionTests: XCTestCase {
         let matchAt25 = await cache.findTimelineInterval(for: context, sourceTime: 25.0)
         XCTAssertNil(matchAt25)
     }
+
+    func testReferencePreparationCoversGuestStarsAndSkipsFailedImages() async {
+        URLProtocol.registerClass(FailingReferenceImageProtocol.self)
+        defer { URLProtocol.unregisterClass(FailingReferenceImageProtocol.self) }
+        FailingReferenceImageProtocol.reset()
+
+        // 30 billed candidates: past the old limit of 24, as with series regulars plus guest stars.
+        let candidates = (0..<30).map { index in
+            SceneCastCandidate(
+                id: "candidate-\(index)",
+                name: "Actor \(index)",
+                profileURL: URL(string: "https://reference.test/profile-\(index).jpg"),
+                order: index
+            )
+        }
+        let service = ActorRecognitionService()
+
+        await service.preloadReferences(candidates: candidates)
+        XCTAssertEqual(FailingReferenceImageProtocol.requestCount, 30)
+
+        // Unusable images are not downloaded again on the next frames.
+        await service.preloadReferences(candidates: candidates)
+        XCTAssertEqual(FailingReferenceImageProtocol.requestCount, 30)
+    }
 }
 
+private final class FailingReferenceImageProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var count = 0
+
+    static func reset() { lock.withLock { count = 0 } }
+    static var requestCount: Int { lock.withLock { count } }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "reference.test"
+    }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.withLock { Self.count += 1 }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("not an image".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}

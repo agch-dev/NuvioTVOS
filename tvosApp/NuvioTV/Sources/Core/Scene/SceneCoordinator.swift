@@ -30,6 +30,10 @@ final class SceneCoordinator: ObservableObject {
     private var audioSubscriptionId: UUID?
     private var activeAnalysisID: UUID?
     private var analysisTask: Task<Void, Never>?
+    private var analysisWatchdogTask: Task<Void, Never>?
+    private let frameAnalysisTimeoutNanoseconds: UInt64
+    private var consecutiveAnalysisTimeouts: Int = 0
+    private static let maxPausedAnalysisTimeoutRetries = 3
     private var isAnalyzingFrame: Bool { activeAnalysisID != nil }
     private var isFetchingCast: Bool = false
     private var isFetchingSoundtrack: Bool = false
@@ -52,8 +56,10 @@ final class SceneCoordinator: ObservableObject {
         musicRecognition: MusicRecognitionService = MusicRecognitionService(),
         audioTapBroker: PlaybackAudioTapBroker? = nil,
         resultCache: SceneResultCache = SceneResultCache(),
-        subtitleScraper: SceneSubtitleTimelineScraper = SceneSubtitleTimelineScraper()
+        subtitleScraper: SceneSubtitleTimelineScraper = SceneSubtitleTimelineScraper(),
+        frameAnalysisTimeout: TimeInterval = 5
     ) {
+        self.frameAnalysisTimeoutNanoseconds = UInt64(max(0.1, frameAnalysisTimeout) * 1_000_000_000)
         self.frameProvider = frameProvider
         self.castProvider = castProvider
         self.soundtrackProvider = soundtrackProvider
@@ -595,7 +601,7 @@ final class SceneCoordinator: ObservableObject {
                 self.updateActorStatus(.recognized(timelineMatch.actors))
                 return
             }
-            self?.resetCaptureRetryState()
+            self?.resetTransientCaptureRetryState()
             guard frame.sessionID == context.sessionID,
                   frame.generation == context.timelineGeneration,
                   frame.sourceTime.isFinite else { return }
@@ -725,6 +731,7 @@ final class SceneCoordinator: ObservableObject {
                 }
             }
         }
+        startAnalysisWatchdog(id: analysisID)
     }
 
     private func frameAnalysisIsCurrent(
@@ -743,10 +750,24 @@ final class SceneCoordinator: ObservableObject {
             && currentContext.sessionID == context.sessionID
     }
 
-    private func finishFrameAnalysis(id: UUID) {
+    private func finishFrameAnalysis(id: UUID, timedOut: Bool = false) {
         guard activeAnalysisID == id else { return }
         activeAnalysisID = nil
         analysisTask = nil
+        analysisWatchdogTask?.cancel()
+        analysisWatchdogTask = nil
+        if timedOut {
+            consecutiveAnalysisTimeouts += 1
+            // A paused open/seek only samples once, so retry a stalled still a few times
+            // (e.g. while first-use cast references are still downloading).
+            if isPanelOpen,
+               !isPlayingProvider(),
+               consecutiveAnalysisTimeouts <= Self.maxPausedAnalysisTimeoutRetries {
+                pendingPausedFrameGeneration = currentGeneration
+            }
+        } else {
+            consecutiveAnalysisTimeouts = 0
+        }
         if needsFrameAnalysisAfterCastLoad {
             needsFrameAnalysisAfterCastLoad = false
             captureAndAnalyzeCurrentFrame()
@@ -755,7 +776,31 @@ final class SceneCoordinator: ObservableObject {
         }
     }
 
+    /// Bounds a single capture + recognition pass. Analysis is single-flight, so one stalled
+    /// pass (a frame capture queued behind other extraction work, slow reference downloads)
+    /// would otherwise freeze InSight for as long as the panel stays open. The watchdog is
+    /// keyed to the analysis ID, not the generation, so it also frees the slot for a pass
+    /// that was cancelled by close/seek but never returned.
+    private func startAnalysisWatchdog(id: UUID) {
+        analysisWatchdogTask?.cancel()
+        let timeout = frameAnalysisTimeoutNanoseconds
+        analysisWatchdogTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: timeout)
+            guard !Task.isCancelled, let self, self.activeAnalysisID == id else { return }
+            print("[Scene] ⚠️ Frame analysis exceeded \(Double(timeout) / 1_000_000_000)s; cancelling it and releasing the analysis slot")
+            self.analysisTask?.cancel()
+            self.finishFrameAnalysis(id: id, timedOut: true)
+        }
+    }
+
     private func resetCaptureRetryState() {
+        consecutiveAnalysisTimeouts = 0
+        resetTransientCaptureRetryState()
+    }
+
+    /// Clears capture-failure retries only; analysis-timeout retries keep counting so a
+    /// paused still whose recognition keeps stalling is not retried forever.
+    private func resetTransientCaptureRetryState() {
         pausedRetryTask?.cancel()
         pausedRetryTask = nil
         pausedTransientRetriesRemaining = 2
