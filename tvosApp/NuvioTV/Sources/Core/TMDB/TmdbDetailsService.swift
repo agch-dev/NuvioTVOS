@@ -123,6 +123,9 @@ struct RelatedTitle: Identifiable, Equatable {
     /// What a card's focus is keyed by: the id, unless the same title is shown twice on a page
     /// (an actor's "From your history" rail repeats titles from the rails below it).
     let focusID: String
+    /// On a person's page: how much of the title the user watched (0...1), for the check mark
+    /// or progress bar on its card. Nil elsewhere.
+    let completion: Double?
 
     init(
         id: String,
@@ -134,7 +137,8 @@ struct RelatedTitle: Identifiable, Equatable {
         overview: String?,
         backdropURL: String? = nil,
         caption: String? = nil,
-        focusID: String? = nil
+        focusID: String? = nil,
+        completion: Double? = nil
     ) {
         self.id = id
         self.type = type
@@ -146,6 +150,7 @@ struct RelatedTitle: Identifiable, Equatable {
         self.backdropURL = backdropURL
         self.caption = caption
         self.focusID = focusID ?? id
+        self.completion = completion
     }
 
     var asMeta: NuvioMeta {

@@ -6,7 +6,7 @@ import Foundation
 enum PersonWatchHistoryRail {
     static let railID = "history"
 
-    private struct WatchedTitle {
+    struct WatchedTitle {
         var lastWatchedAt: Date
         var episodeKeys: Set<String>
     }
@@ -18,11 +18,22 @@ enum PersonWatchHistoryRail {
         watchedItems: [WatchedStoreItem],
         provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
     ) async -> TmdbNetworkBrowseRail? {
+        let appearances = await loadAppearances(from: detail, watchedItems: watchedItems, provider: provider)
+        return make(from: detail, watchedItems: watchedItems, appearances: appearances)
+    }
+
+    /// Which episodes the person is in, by series TMDB ID, for the series the user watched
+    /// episodes of (one `/credit/{id}` request per role, cached).
+    static func loadAppearances(
+        from detail: ScenePersonDetail,
+        watchedItems: [WatchedStoreItem],
+        provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
+    ) async -> [Int: ScenePersonEpisodeAppearances] {
         let watched = index(watchedItems)
         let watchedSeries = detail.series.filter {
             watched[key(mediaType: $0.mediaType, tmdbId: $0.tmdbId)].map { !$0.episodeKeys.isEmpty } ?? false
         }
-        let appearances = await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
+        return await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
             for credit in watchedSeries {
                 let creditIDs = credit.creditIDs ?? []
                 group.addTask { (credit.tmdbId, await provider.fetchAppearances(creditIDs: creditIDs)) }
@@ -33,7 +44,6 @@ enum PersonWatchHistoryRail {
             }
             return result
         }
-        return make(from: detail, watchedItems: watchedItems, appearances: appearances)
     }
 
     /// Returns nil when the person has no watched titles. Credits are matched by TMDB ID, so a
@@ -43,7 +53,8 @@ enum PersonWatchHistoryRail {
     static func make(
         from detail: ScenePersonDetail,
         watchedItems: [WatchedStoreItem],
-        appearances: [Int: ScenePersonEpisodeAppearances] = [:]
+        appearances: [Int: ScenePersonEpisodeAppearances] = [:],
+        completion: PersonCompletion? = nil
     ) -> TmdbNetworkBrowseRail? {
         let watched = index(watchedItems)
         guard !watched.isEmpty else { return nil }
@@ -68,19 +79,13 @@ enum PersonWatchHistoryRail {
         let items = matches
             .sorted { $0.watched.lastWatchedAt > $1.watched.lastWatchedAt }
             .map { match -> RelatedTitle in
-                let base = match.credit.asRelatedTitle
-                return RelatedTitle(
-                    id: base.id,
-                    type: base.type,
-                    name: base.name,
-                    posterURL: base.posterURL,
-                    year: base.year,
-                    rating: base.rating,
-                    overview: base.overview,
-                    backdropURL: base.backdropURL,
+                // Every card here is watched: only a series partly watched gets a mark (its bar).
+                let progress = completion?.progress(of: match.credit).flatMap { $0 < 1 ? $0 : nil }
+                return match.credit.relatedTitle(
                     caption: caption(for: match.credit, watchedEpisodes: match.episodes ?? 0),
                     // The same title is also in the Movies or Series rail below.
-                    focusID: "\(railID):\(base.id)"
+                    focusID: "\(railID):tmdb:\(match.credit.tmdbId)",
+                    completion: progress
                 )
             }
 
@@ -93,7 +98,7 @@ enum PersonWatchHistoryRail {
 
     /// How many of the watched episodes the person is in. Nil when the store has no episodes
     /// for the series (marked watched as a whole), which keeps it in the rail without a count.
-    private static func watchedEpisodes(
+    static func watchedEpisodes(
         _ keys: Set<String>,
         credit: ScenePersonMediaCredit,
         appearances: ScenePersonEpisodeAppearances?
@@ -118,7 +123,8 @@ enum PersonWatchHistoryRail {
         index(items)[key(mediaType: "tv", tmdbId: seriesTmdbId)]?.episodeKeys ?? []
     }
 
-    private static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
+    /// The watched movies and series by "movie:<tmdb>" / "tv:<tmdb>".
+    static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
         var result: [String: WatchedTitle] = [:]
         for item in items {
             guard let tmdbId = tmdbId(of: item.meta) else { continue }
@@ -140,7 +146,7 @@ enum PersonWatchHistoryRail {
         return nil
     }
 
-    private static func key(mediaType: String, tmdbId: Int) -> String {
+    static func key(mediaType: String, tmdbId: Int) -> String {
         "\(mediaType):\(tmdbId)"
     }
 

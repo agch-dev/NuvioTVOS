@@ -383,6 +383,10 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
     let episodeCount: Int?
     /// TMDB credit IDs of the person's roles in the title; `/credit/{id}` lists their episodes.
     let creditIDs: [String]?
+    /// TMDB genre IDs of the title (talk shows, reality and news are left out of a filmography).
+    let genreIds: [Int]?
+    /// "yyyy-MM-dd": the movie's release or the series' first air date; empty when unannounced.
+    let releaseDate: String?
 
     init(
         id: String = UUID().uuidString,
@@ -395,7 +399,9 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         releaseYear: String? = nil,
         voteAverage: Double? = nil,
         episodeCount: Int? = nil,
-        creditIDs: [String]? = nil
+        creditIDs: [String]? = nil,
+        genreIds: [Int]? = nil,
+        releaseDate: String? = nil
     ) {
         self.id = id
         self.tmdbId = tmdbId
@@ -408,6 +414,8 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         self.voteAverage = voteAverage
         self.episodeCount = episodeCount
         self.creditIDs = creditIDs
+        self.genreIds = genreIds
+        self.releaseDate = releaseDate
     }
     
     /// This credit with another role of the same person in the same title merged in.
@@ -427,11 +435,20 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
             releaseYear: releaseYear,
             voteAverage: voteAverage,
             episodeCount: episodes,
-            creditIDs: credits.isEmpty ? nil : credits
+            creditIDs: credits.isEmpty ? nil : credits,
+            genreIds: genreIds ?? other.genreIds,
+            releaseDate: releaseDate ?? other.releaseDate
         )
     }
 
-    var asRelatedTitle: RelatedTitle {
+    var asRelatedTitle: RelatedTitle { relatedTitle() }
+
+    /// The title's card; `completion` marks it watched (1) or in progress on a person's page.
+    func relatedTitle(
+        caption: String? = nil,
+        focusID: String? = nil,
+        completion: Double? = nil
+    ) -> RelatedTitle {
         RelatedTitle(
             id: "tmdb:\(tmdbId)",
             type: mediaType == "tv" ? "series" : "movie",
@@ -440,7 +457,10 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
             year: releaseYear,
             rating: voteAverage,
             overview: nil,
-            backdropURL: backdropURL?.absoluteString
+            backdropURL: backdropURL?.absoluteString,
+            caption: caption,
+            focusID: focusID,
+            completion: completion
         )
     }
 }
