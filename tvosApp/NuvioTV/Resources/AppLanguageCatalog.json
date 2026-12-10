@@ -32225,7 +32225,17 @@
     "person_episodes_regular": "Main cast",
     "person_episodes_season": "Season %d",
     "person_episodes_specials": "Specials",
-    "person_episodes_unknown": "TMDB doesn't list which episodes of %1$@ %2$@ is in."
+    "person_episodes_unknown": "TMDB doesn't list which episodes of %1$@ %2$@ is in.",
+    "person_completion_rail": "To complete",
+    "person_completion_titles": "%1$d of %2$d titles",
+    "person_completion_next_one": "1 more title to %@",
+    "person_completion_next_many": "%1$d more titles to %2$@",
+    "person_completion_done": "You've watched everything",
+    "person_completion_episodes_left": "%d ep. left",
+    "person_completion_level_curious": "Curious",
+    "person_completion_level_fan": "Fan",
+    "person_completion_level_superfan": "Superfan",
+    "person_completion_level_completionist": "Completionist"
   },
   "es": {
     "about_check_updates": "Buscar actualizaciones",
@@ -35818,7 +35828,17 @@
     "person_episodes_regular": "Elenco principal",
     "person_episodes_season": "Temporada %d",
     "person_episodes_specials": "Especiales",
-    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@."
+    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@.",
+    "person_completion_rail": "Para completar",
+    "person_completion_titles": "%1$d de %2$d títulos",
+    "person_completion_next_one": "Te falta 1 título para %@",
+    "person_completion_next_many": "Te faltan %1$d títulos para %2$@",
+    "person_completion_done": "Viste todo",
+    "person_completion_episodes_left": "faltan %d ep.",
+    "person_completion_level_curious": "Curioso",
+    "person_completion_level_fan": "Fan",
+    "person_completion_level_superfan": "Superfan",
+    "person_completion_level_completionist": "Completista"
   },
   "es-419": {
     "about_check_updates": "Buscar actualizaciones",
@@ -39411,7 +39431,17 @@
     "person_episodes_regular": "Elenco principal",
     "person_episodes_season": "Temporada %d",
     "person_episodes_specials": "Especiales",
-    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@."
+    "person_episodes_unknown": "TMDB no indica en qué episodios de %1$@ aparece %2$@.",
+    "person_completion_rail": "Para completar",
+    "person_completion_titles": "%1$d de %2$d títulos",
+    "person_completion_next_one": "Te falta 1 título para %@",
+    "person_completion_next_many": "Te faltan %1$d títulos para %2$@",
+    "person_completion_done": "Viste todo",
+    "person_completion_episodes_left": "faltan %d ep.",
+    "person_completion_level_curious": "Curioso",
+    "person_completion_level_fan": "Fan",
+    "person_completion_level_superfan": "Superfan",
+    "person_completion_level_completionist": "Completista"
   },
   "fr": {
     "about_check_updates": "Vérifier les mises à jour",

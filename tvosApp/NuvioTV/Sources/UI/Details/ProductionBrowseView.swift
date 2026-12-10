@@ -382,6 +382,8 @@ struct NetworkBrowseRail: View, Equatable {
     var onFocusRail: (() -> Void)? = nil
     /// An extra long-press entry for a card ("Episodes with <person>" on a person's page).
     var menuAction: ((RelatedTitle) -> TitleMenuExtraAction?)? = nil
+    /// The card whose watched mark is being updated (a spinner in place of its mark).
+    var updatingFocusID: String? = nil
     let onSelect: (RelatedTitle) -> Void
 
     @State private var focusedIndex = 0
@@ -396,6 +398,7 @@ struct NetworkBrowseRail: View, Equatable {
             && (lhs.externalFocus == nil) == (rhs.externalFocus == nil)
             && lhs.alwaysShowLabels == rhs.alwaysShowLabels
             && lhs.movesByCA == rhs.movesByCA
+            && lhs.updatingFocusID == rhs.updatingFocusID
     }
 
     var body: some View {
@@ -418,6 +421,7 @@ struct NetworkBrowseRail: View, Equatable {
                                 title: title,
                                 alwaysShowLabels: alwaysShowLabels,
                                 externalFocus: externalFocus,
+                                isUpdating: updatingFocusID == title.focusID,
                                 onFocus: {
                                     if focusedIndex != index { focusedIndex = index }
                                     onFocusRail?()
@@ -442,6 +446,7 @@ struct NetworkBrowseRail: View, Equatable {
                                 title: title,
                                 alwaysShowLabels: alwaysShowLabels,
                                 externalFocus: externalFocus,
+                                isUpdating: updatingFocusID == title.focusID,
                                 menuAction: menuAction?(title),
                                 onSelect: {
                                     onSelect(title)
@@ -475,6 +480,10 @@ struct PersonBrowseView: View {
     /// Made once from `detail`: as a computed property it was made again (every title mapped)
     /// several times on every redraw.
     @State private var rails: [TmdbNetworkBrowseRail] = []
+    /// How much of the person's acting work the user watched (TMDB people only).
+    @State private var completion: PersonCompletion? = nil
+    /// The focused card while the page catches up with a watched mark (it shows a spinner).
+    @State private var updatingCardID: String? = nil
     /// An AniList title's voice actor or character, from AniList instead of TMDB.
     @State private var aniListPage: AniListPeople.Page? = nil
     @State private var isLoading = true
@@ -528,18 +537,32 @@ struct PersonBrowseView: View {
         DispatchQueue.main.async { focusedCardID = cardID }
     }
 
-    private static func makeRails(from detail: ScenePersonDetail?) async -> [TmdbNetworkBrowseRail] {
-        guard let detail else { return [] }
+    private static func makeRails(
+        from detail: ScenePersonDetail?
+    ) async -> (rails: [TmdbNetworkBrowseRail], completion: PersonCompletion?) {
+        guard let detail else { return ([], nil) }
+        let watchedItems = WatchedStore.visibleItems()
+        let appearances = await PersonWatchHistoryRail.loadAppearances(from: detail, watchedItems: watchedItems)
+        let completion = PersonCompletion.make(from: detail, watchedItems: watchedItems, appearances: appearances)
         var list: [TmdbNetworkBrowseRail] = []
-        if let history = await PersonWatchHistoryRail.load(from: detail, watchedItems: WatchedStore.visibleItems()) {
+        if let history = PersonWatchHistoryRail.make(
+            from: detail,
+            watchedItems: watchedItems,
+            appearances: appearances,
+            completion: completion
+        ) {
             list.append(history)
         }
         if !detail.movies.isEmpty {
             list.append(
                 TmdbNetworkBrowseRail(
                     id: "movies",
-                    title: L10n.format("details_movies_count", fallback: "Movies • %d", detail.movies.count),
-                    items: detail.movies.map(\.asRelatedTitle)
+                    title: PersonCompletionRail.creditsTitle(
+                        L10n.format("details_movies_count", fallback: "Movies • %d", detail.movies.count),
+                        credits: detail.movies,
+                        completion: completion
+                    ),
+                    items: detail.movies.map { $0.relatedTitle(completion: completion?.progress(of: $0)) }
                 )
             )
         }
@@ -547,12 +570,20 @@ struct PersonBrowseView: View {
             list.append(
                 TmdbNetworkBrowseRail(
                     id: "series",
-                    title: L10n.format("details_series_count", fallback: "Series • %d", detail.series.count),
-                    items: detail.series.map(\.asRelatedTitle)
+                    title: PersonCompletionRail.creditsTitle(
+                        L10n.format("details_series_count", fallback: "Series • %d", detail.series.count),
+                        credits: detail.series,
+                        completion: completion
+                    ),
+                    items: detail.series.map { $0.relatedTitle(completion: completion?.progress(of: $0)) }
                 )
             )
         }
-        return list
+        // Last, after everything the person made: what is left to watch.
+        if let completion, let rail = PersonCompletionRail.make(from: completion) {
+            list.append(rail)
+        }
+        return (list, completion)
     }
 
     private var backdropURL: URL? {
@@ -630,12 +661,15 @@ struct PersonBrowseView: View {
                                 externalFocus: $focusedCardID,
                                 // Whom the voice actor plays in each title; whom the actor
                                 // played in the titles the user watched.
-                                alwaysShowLabels: person.hasAniListPage || rail.id == PersonWatchHistoryRail.railID,
+                                alwaysShowLabels: person.hasAniListPage
+                                    || rail.id == PersonWatchHistoryRail.railID
+                                    || rail.id == PersonCompletionRail.railID,
                                 movesByCA: true,
                                 onFocusRail: {
                                     railTops.move(to: rail.id, margin: TVBrowsePageMove.margin, toTop: rail.id == rails.first?.id)
                                 },
                                 menuAction: rail.id == "movies" ? nil : { episodesMenuAction(for: $0) },
+                                updatingFocusID: rail.items.contains { $0.focusID == updatingCardID } ? updatingCardID : nil,
                                 onSelect: onSelect
                             )
                             .equatable()
@@ -673,6 +707,40 @@ struct PersonBrowseView: View {
         .ignoresSafeArea(edges: .top)
         .onExitCommand(perform: onBack)
         .task(id: person.id) { await loadPerson() }
+        // A title marked watched (here, or on a Details page opened from here) moves the
+        // progress, "From your history" and "To complete". Also runs when the page comes back.
+        .task(id: WatchedBadgeSignals.shared.generation) { await refreshWatched() }
+    }
+
+    /// Makes the rails and the progress again from the watched store, the person's credits
+    /// kept. Waits a moment first: a sync marks many titles in a burst, each bumping the signal.
+    private func refreshWatched() async {
+        guard let loaded = detail, !person.hasAniListPage, !isLoading else { return }
+        // The card just marked from its menu keeps focus: it shows a spinner meanwhile.
+        withAnimation(.easeOut(duration: 0.15)) { updatingCardID = focusedCardID }
+        try? await Task.sleep(for: .milliseconds(250))
+        // A newer change took over (and set its own spinner).
+        guard !Task.isCancelled else { return }
+        let made = await Self.makeRails(from: loaded)
+        guard !Task.isCancelled else { return }
+        if made.rails != rails || made.completion != completion {
+            rails = made.rails
+            completion = made.completion
+            keepFocus(in: made.rails)
+        }
+        withAnimation(.easeOut(duration: 0.15)) { updatingCardID = nil }
+    }
+
+    /// The focused card can leave its rail (a title finished leaves "To complete"): focus
+    /// then goes to the first card of the same rail, or of the page.
+    private func keepFocus(in rails: [TmdbNetworkBrowseRail]) {
+        guard let focused = focusedCardID,
+              !rails.contains(where: { $0.items.contains { $0.focusID == focused } }) else {
+            return
+        }
+        let railID = focused.split(separator: ":").first.map(String.init)
+        let sameRail = rails.first { $0.id == railID && !$0.items.isEmpty }
+        focusedCardID = (sameRail ?? rails.first { !$0.items.isEmpty })?.items.first?.focusID
     }
 
     /// Loads the page once. The "Episodes with…" page, shown first on Back from one of its
@@ -689,7 +757,9 @@ struct PersonBrowseView: View {
             let provider = TmdbSceneCastProvider()
             let loaded = await provider.fetchPersonDetail(for: person)
             detail = loaded
-            rails = await Self.makeRails(from: loaded)
+            let made = await Self.makeRails(from: loaded)
+            rails = made.rails
+            completion = made.completion
         }
         isLoading = false
         if focusedCardID == nil, let firstID = rails.first?.items.first?.focusID {
@@ -789,8 +859,14 @@ struct PersonBrowseView: View {
                         .font(.system(size: 20, weight: .regular))
                         .foregroundColor(.white.opacity(0.82))
                         .lineSpacing(4)
-                        .lineLimit(4)
+                        // A line less with the progress below, so the hero keeps its height.
+                        .lineLimit(shownCompletion == nil ? 4 : 3)
                         .padding(.top, 4)
+                }
+
+                if let shownCompletion {
+                    PersonCompletionSummary(completion: shownCompletion)
+                        .padding(.top, 14)
                 }
             }
 
@@ -831,6 +907,12 @@ struct PersonBrowseView: View {
         .padding(.horizontal, 80)
         .padding(.top, 72)
         .frame(maxWidth: .infinity, minHeight: 390, alignment: .bottom)
+    }
+
+    /// Shown once the user has watched something of the person's.
+    private var shownCompletion: PersonCompletion? {
+        guard let completion, completion.hasProgress else { return nil }
+        return completion
     }
 
     private var categoryLabel: String {
@@ -879,6 +961,8 @@ struct ProductionBrowseCard: View {
     var externalFocus: FocusState<String?>.Binding?
     var onFocus: (() -> Void)?
     var menuAction: TitleMenuExtraAction?
+    /// Its watched mark is being updated: a spinner where the mark goes.
+    var isUpdating = false
     let onSelect: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -902,6 +986,7 @@ struct ProductionBrowseCard: View {
         title: RelatedTitle,
         alwaysShowLabels: Bool = false,
         externalFocus: FocusState<String?>.Binding? = nil,
+        isUpdating: Bool = false,
         onFocus: (() -> Void)? = nil,
         menuAction: TitleMenuExtraAction? = nil,
         onSelect: @escaping () -> Void
@@ -909,6 +994,7 @@ struct ProductionBrowseCard: View {
         self.title = title
         self.alwaysShowLabels = alwaysShowLabels
         self.externalFocus = externalFocus
+        self.isUpdating = isUpdating
         self.onFocus = onFocus
         self.menuAction = menuAction
         self.onSelect = onSelect
@@ -945,6 +1031,7 @@ struct ProductionBrowseCard: View {
                             .foregroundColor(.white.opacity(0.4))
                     }
                 }
+                .overlay { completionMark }
                 .frame(width: TmdbBrowseGridMetrics.scaledWidth(cardSizeScale), height: TmdbBrowseGridMetrics.scaledHeight(cardSizeScale))
                 .clipShape(shape)
                 .modifier(
@@ -999,6 +1086,32 @@ struct ProductionBrowseCard: View {
         .zIndex(isFocused ? 1 : 0)
         .onChange(of: isFocused) { _, focused in
             if focused { onFocus?() }
+        }
+    }
+
+    /// On a person's page: a check on a watched title, a bar on a series partly watched.
+    @ViewBuilder
+    private var completionMark: some View {
+        if isUpdating {
+            ProgressView()
+                .tint(.white)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Color.black.opacity(0.6)))
+                .overlay(Circle().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                .padding(12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .transition(.opacity)
+        } else if let completion = title.completion, completion > 0 {
+            if completion >= 1 {
+                WatchedCheckmarkIcon(size: 38)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            } else {
+                PersonCompletionBar(progress: completion)
+                    .frame(height: 7)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
         }
     }
 

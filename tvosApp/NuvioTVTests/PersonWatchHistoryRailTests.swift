@@ -107,6 +107,26 @@ final class PersonWatchHistoryRailTests: XCTestCase {
         XCTAssertEqual(rail.items.first?.caption, "25 ep.")
     }
 
+    func testCountsRecurringEpisodesAndRegularSeasonsTogether() throws {
+        // Like Felicity Smoak in Arrow: recurring in season 1, a regular in 2–4, a guest in 5.
+        let detail = ScenePersonDetail(
+            id: 4,
+            name: "Emily Bett Rickards",
+            series: [ScenePersonMediaCredit(tmdbId: 1416, title: "Arrow", mediaType: "tv", character: "Felicity Smoak", episodeCount: 70, creditIDs: ["c3"])]
+        )
+        // 100 watched: seasons 1–5 in full.
+        let rail = try XCTUnwrap(PersonWatchHistoryRail.make(
+            from: detail,
+            watchedItems: watchedEpisodes(100),
+            appearances: [1416: ScenePersonEpisodeAppearances(
+                episodes: ["1:3", "1:7", "5:2", "0:1"],
+                seasons: [0, 1, 2, 3, 4, 5]
+            )]
+        ))
+        // Seasons 2–4 (60) and the three credited episodes watched; the special wasn't.
+        XCTAssertEqual(rail.items.first?.caption, "Felicity Smoak  ·  63 ep.")
+    }
+
     func testWithoutAppearancesTheCountIsCappedAtTheCreditedEpisodes() throws {
         let rail = try XCTUnwrap(PersonWatchHistoryRail.make(from: guest, watchedItems: watchedEpisodes(300)))
         XCTAssertEqual(rail.items.first?.caption, "Nurse  ·  1 ep.")

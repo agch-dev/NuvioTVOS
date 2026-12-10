@@ -6,9 +6,12 @@ import Foundation
 enum PersonWatchHistoryRail {
     static let railID = "history"
 
-    private struct WatchedTitle {
+    struct WatchedTitle {
         var lastWatchedAt: Date
         var episodeKeys: Set<String>
+        /// The series is marked watched as a whole ("Mark as watched" on its card or page
+        /// marks every episode and the series itself).
+        var markedWhole = false
     }
 
     /// Builds the rail and reads, for each watched series, which episodes the person is in, so
@@ -18,14 +21,35 @@ enum PersonWatchHistoryRail {
         watchedItems: [WatchedStoreItem],
         provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
     ) async -> TmdbNetworkBrowseRail? {
+        let appearances = await loadAppearances(from: detail, watchedItems: watchedItems, provider: provider)
+        return make(from: detail, watchedItems: watchedItems, appearances: appearances)
+    }
+
+    /// Which episodes the person is in, by series TMDB ID, for the series the user watched
+    /// episodes of (one `/credit/{id}` request per role, cached).
+    static func loadAppearances(
+        from detail: ScenePersonDetail,
+        watchedItems: [WatchedStoreItem],
+        provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
+    ) async -> [Int: ScenePersonEpisodeAppearances] {
         let watched = index(watchedItems)
         let watchedSeries = detail.series.filter {
             watched[key(mediaType: $0.mediaType, tmdbId: $0.tmdbId)].map { !$0.episodeKeys.isEmpty } ?? false
         }
-        let appearances = await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
+        return await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
             for credit in watchedSeries {
                 let creditIDs = credit.creditIDs ?? []
-                group.addTask { (credit.tmdbId, await provider.fetchAppearances(creditIDs: creditIDs)) }
+                group.addTask {
+                    guard var found = await provider.fetchAppearances(creditIDs: creditIDs) else {
+                        return (credit.tmdbId, nil)
+                    }
+                    // Only when TMDB's credit doesn't add up: how long those seasons are.
+                    if !found.ambiguousSeasons.isEmpty,
+                       let sizes = await provider.fetchSeasonSizes(tvId: credit.tmdbId) {
+                        found.seasonSizes = sizes.filter { found.ambiguousSeasons.contains($0.key) }
+                    }
+                    return (credit.tmdbId, found)
+                }
             }
             var result: [Int: ScenePersonEpisodeAppearances] = [:]
             for await (tmdbId, found) in group {
@@ -33,7 +57,6 @@ enum PersonWatchHistoryRail {
             }
             return result
         }
-        return make(from: detail, watchedItems: watchedItems, appearances: appearances)
     }
 
     /// Returns nil when the person has no watched titles. Credits are matched by TMDB ID, so a
@@ -43,7 +66,8 @@ enum PersonWatchHistoryRail {
     static func make(
         from detail: ScenePersonDetail,
         watchedItems: [WatchedStoreItem],
-        appearances: [Int: ScenePersonEpisodeAppearances] = [:]
+        appearances: [Int: ScenePersonEpisodeAppearances] = [:],
+        completion: PersonCompletion? = nil
     ) -> TmdbNetworkBrowseRail? {
         let watched = index(watchedItems)
         guard !watched.isEmpty else { return nil }
@@ -68,19 +92,13 @@ enum PersonWatchHistoryRail {
         let items = matches
             .sorted { $0.watched.lastWatchedAt > $1.watched.lastWatchedAt }
             .map { match -> RelatedTitle in
-                let base = match.credit.asRelatedTitle
-                return RelatedTitle(
-                    id: base.id,
-                    type: base.type,
-                    name: base.name,
-                    posterURL: base.posterURL,
-                    year: base.year,
-                    rating: base.rating,
-                    overview: base.overview,
-                    backdropURL: base.backdropURL,
+                // Every card here is watched: only a series partly watched gets a mark (its bar).
+                let progress = completion?.progress(of: match.credit).flatMap { $0 < 1 ? $0 : nil }
+                return match.credit.relatedTitle(
                     caption: caption(for: match.credit, watchedEpisodes: match.episodes ?? 0),
                     // The same title is also in the Movies or Series rail below.
-                    focusID: "\(railID):\(base.id)"
+                    focusID: "\(railID):tmdb:\(match.credit.tmdbId)",
+                    completion: progress
                 )
             }
 
@@ -93,24 +111,40 @@ enum PersonWatchHistoryRail {
 
     /// How many of the watched episodes the person is in. Nil when the store has no episodes
     /// for the series (marked watched as a whole), which keeps it in the rail without a count.
-    private static func watchedEpisodes(
+    static func watchedEpisodes(
         _ keys: Set<String>,
         credit: ScenePersonMediaCredit,
-        appearances: ScenePersonEpisodeAppearances?
+        appearances: ScenePersonEpisodeAppearances?,
+        includingSpecials: Bool = true
     ) -> Int? {
         guard !keys.isEmpty else { return nil }
-        let credited = credit.episodeCount.flatMap { $0 > 0 ? $0 : nil }
-        if let appearances, !appearances.episodes.isEmpty {
-            return keys.intersection(appearances.episodes).count
+        // Without specials (the completion): neither watched nor credited ones count.
+        let keys = includingSpecials ? keys : keys.filter { season(ofKey: $0) != 0 }
+        let specials = includingSpecials ? 0 : (appearances?.specialsCount ?? 0)
+        let credited = credit.episodeCount.flatMap { $0 - specials > 0 ? $0 - specials : nil }
+        guard let appearances, !(appearances.episodes.isEmpty && appearances.seasons.isEmpty) else {
+            // Not known which episodes: never claim more than TMDB credits them in.
+            return min(keys.count, credited ?? keys.count)
         }
-        if let appearances, !appearances.seasons.isEmpty {
-            let inSeasons = keys.filter { key in
-                key.split(separator: ":").first.flatMap { Int($0) }.map(appearances.seasons.contains) ?? false
-            }.count
-            return min(inSeasons, credited ?? inSeasons)
+        // TMDB lists the episodes of a guest or recurring role, and the seasons of a regular
+        // one (with no episodes); one person can have both, like Felicity Smoak in Arrow:
+        // recurring in season 1, a regular in 2–7. Specials count only by episode.
+        // A season listed both ways (Vixen season 2: a regular's, plus 2x04 credited alone)
+        // counts only its credited episodes, unless all of it is watched: then it's whole.
+        let creditedSeasons = Set(appearances.episodes.compactMap(season(ofKey:)))
+        let watchedWhole = appearances.ambiguousSeasons.filter { season in
+            guard let size = appearances.seasonSizes[season], size > 0 else { return false }
+            return (1...size).allSatisfy { keys.contains(ScenePersonEpisodeAppearances.key(season: season, episode: $0)) }
         }
-        // Not known which episodes: never claim more than TMDB credits them in.
-        return min(keys.count, credited ?? keys.count)
+        let regularSeasons = appearances.seasons.subtracting(creditedSeasons).union(watchedWhole).filter { $0 > 0 }
+        let inPerson = keys.filter { key in
+            appearances.episodes.contains(key) || season(ofKey: key).map(regularSeasons.contains) == true
+        }.count
+        return min(inPerson, credited ?? inPerson)
+    }
+
+    private static func season(ofKey key: String) -> Int? {
+        key.split(separator: ":").first.flatMap { Int($0) }
     }
 
     /// The watched episodes of a series ("season:episode" keys), matched by TMDB ID.
@@ -118,7 +152,8 @@ enum PersonWatchHistoryRail {
         index(items)[key(mediaType: "tv", tmdbId: seriesTmdbId)]?.episodeKeys ?? []
     }
 
-    private static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
+    /// The watched movies and series by "movie:<tmdb>" / "tv:<tmdb>".
+    static func index(_ items: [WatchedStoreItem]) -> [String: WatchedTitle] {
         var result: [String: WatchedTitle] = [:]
         for item in items {
             guard let tmdbId = tmdbId(of: item.meta) else { continue }
@@ -128,6 +163,8 @@ enum PersonWatchHistoryRail {
             title.lastWatchedAt = max(title.lastWatchedAt, item.watchedAt)
             if let season = item.season, let episode = item.episode {
                 title.episodeKeys.insert(ScenePersonEpisodeAppearances.key(season: season, episode: episode))
+            } else if mediaType == "tv" {
+                title.markedWhole = true
             }
             result[key] = title
         }
@@ -140,7 +177,7 @@ enum PersonWatchHistoryRail {
         return nil
     }
 
-    private static func key(mediaType: String, tmdbId: Int) -> String {
+    static func key(mediaType: String, tmdbId: Int) -> String {
         "\(mediaType):\(tmdbId)"
     }
 
