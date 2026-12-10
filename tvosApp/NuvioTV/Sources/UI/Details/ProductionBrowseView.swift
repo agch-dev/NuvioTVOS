@@ -464,6 +464,8 @@ struct PersonBrowseView: View {
     let onSelect: (RelatedTitle) -> Void
     /// An episode picked on the "Episodes with…" page, with that page's state to come back to.
     let onSelectEpisode: (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void
+    /// The same, with the stream picker raised on the episode ("Choose Source Manually").
+    let onPlayEpisodeManually: (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void
     let onBack: () -> Void
 
     /// The "Episodes with…" page of one of the person's series, shown over their page.
@@ -489,11 +491,13 @@ struct PersonBrowseView: View {
         initialEpisodesRoute: PersonEpisodesRoute? = nil,
         onSelect: @escaping (RelatedTitle) -> Void,
         onSelectEpisode: @escaping (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void,
+        onPlayEpisodeManually: @escaping (RelatedTitle, NuvioVideo, PersonEpisodesRoute) -> Void,
         onBack: @escaping () -> Void
     ) {
         self.person = person
         self.onSelect = onSelect
         self.onSelectEpisode = onSelectEpisode
+        self.onPlayEpisodeManually = onPlayEpisodeManually
         self.onBack = onBack
         _episodesRoute = State(initialValue: initialEpisodesRoute)
     }
@@ -572,6 +576,12 @@ struct PersonBrowseView: View {
                     current.focusedEpisodeKey = PersonSeriesEpisodes.key(video)
                     episodesRoute = current
                     onSelectEpisode(route.credit.asRelatedTitle, video, current)
+                },
+                onPlayEpisodeManually: { video in
+                    var current = route
+                    current.focusedEpisodeKey = PersonSeriesEpisodes.key(video)
+                    episodesRoute = current
+                    onPlayEpisodeManually(route.credit.asRelatedTitle, video, current)
                 },
                 onBack: closeEpisodes
             )

@@ -15,17 +15,28 @@ struct PersonEpisodesView: View {
     let personName: String
     let route: PersonEpisodesRoute
     let onSelectEpisode: (NuvioVideo) -> Void
+    /// Opens the series' Details on the episode with the stream picker up ("Choose Source
+    /// Manually" in the long-press menu, as on the series page).
+    var onPlayEpisodeManually: ((NuvioVideo) -> Void)? = nil
     let onBack: () -> Void
 
     @State private var episodes: PersonSeriesEpisodes?
+    /// The series' full metadata (its episode guide and IDs), for the long-press menu's watched
+    /// actions, which write the same rows as on the series page.
+    @State private var seriesMeta: NuvioMeta?
     @State private var watchedKeys: Set<String> = []
     @State private var isLoading = true
     @FocusState private var focusedKey: String?
     @FocusState private var placeholderFocused: Bool
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
+    @AppStorage(SettingsKey.smartStreamSelection) private var smartStreamSelection = false
 
     private var credit: ScenePersonMediaCredit { route.credit }
+
+    /// The series as the watched store knows it: its full metadata once loaded, until then
+    /// the card's (its TMDB ID).
+    private var meta: NuvioMeta { seriesMeta ?? credit.asRelatedTitle.asMeta }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -69,10 +80,7 @@ struct PersonEpisodesView: View {
         .onExitCommand(perform: onBack)
         .task(id: credit.tmdbId) {
             isLoading = true
-            watchedKeys = PersonWatchHistoryRail.watchedEpisodeKeys(
-                seriesTmdbId: credit.tmdbId,
-                in: WatchedStore.visibleItems()
-            )
+            refreshWatchedKeys()
             let loaded = await PersonSeriesEpisodes.load(credit: credit)
             guard !Task.isCancelled else { return }
             episodes = loaded
@@ -84,12 +92,70 @@ struct PersonEpisodesView: View {
                 focusedKey = keys.first
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: WatchedStore.changedNotification).receive(on: RunLoop.main)) { _ in
-            watchedKeys = PersonWatchHistoryRail.watchedEpisodeKeys(
-                seriesTmdbId: credit.tmdbId,
-                in: WatchedStore.visibleItems()
-            )
+        .task(id: credit.tmdbId) {
+            let title = credit.asRelatedTitle
+            let loaded = try? await CinemetaCatalogRepository().getMetadata(id: title.id, type: title.type)
+            guard !Task.isCancelled, let loaded else { return }
+            seriesMeta = loaded
+            refreshWatchedKeys()
         }
+        .onReceive(NotificationCenter.default.publisher(for: WatchedStore.changedNotification).receive(on: RunLoop.main)) { _ in
+            refreshWatchedKeys()
+        }
+    }
+
+    /// Watched episodes matched by TMDB ID, and by the series' own IDs once its metadata is in
+    /// (a mark made here is stored under those).
+    private func refreshWatchedKeys() {
+        var keys = PersonWatchHistoryRail.watchedEpisodeKeys(
+            seriesTmdbId: credit.tmdbId,
+            in: WatchedStore.visibleItems()
+        )
+        keys.formUnion(WatchedStore.watchedEpisodeKeys(meta: meta))
+        watchedKeys = keys
+    }
+
+    // MARK: - Watched actions (the series page's episode menu)
+
+    /// Every episode of a season from the series' guide, or the listed ones until it is in.
+    private func guideEpisodes(season: Int) -> [NuvioVideo] {
+        let fromGuide = (seriesMeta?.videos ?? []).filter { $0.season == season }
+        if !fromGuide.isEmpty { return fromGuide }
+        return episodes?.seasons.first { $0.number == season }?.episodes ?? []
+    }
+
+    private func isSeasonWatched(_ season: Int) -> Bool {
+        let all = guideEpisodes(season: season)
+        return !all.isEmpty && all.allSatisfy { watchedKeys.contains(PersonSeriesEpisodes.key($0)) }
+    }
+
+    private func toggleWatched(_ video: NuvioVideo) {
+        let meta = meta
+        let isWatched = watchedKeys.contains(PersonSeriesEpisodes.key(video))
+        AniListScrobbler.markEpisode(meta: meta, video: video, watched: !isWatched)
+        _ = WatchedStore.toggleEpisode(meta: meta, season: video.season, episode: video.episode)
+        refreshWatchedKeys()
+    }
+
+    private func markWatchedUpTo(_ video: NuvioVideo) {
+        let meta = meta
+        AniListScrobbler.markEpisode(meta: meta, video: video, watched: true)
+        WatchedStore.markWatchedUpTo(meta: meta, season: video.season, episode: video.episode)
+        refreshWatchedKeys()
+    }
+
+    private func toggleSeasonWatched(_ season: Int) {
+        let meta = meta
+        let videos = guideEpisodes(season: season)
+        let watched = !isSeasonWatched(season)
+        AniListScrobbler.markSeason(meta: meta, videos: videos, watched: watched)
+        WatchedStore.setSeasonWatched(
+            meta: meta,
+            season: season,
+            episodes: videos.map(\.episode),
+            isWatched: watched
+        )
+        refreshWatchedKeys()
     }
 
     // MARK: - Header
@@ -158,7 +224,14 @@ struct PersonEpisodesView: View {
                         PersonEpisodeCard(
                             video: video,
                             isWatched: watchedKeys.contains(key),
-                            onSelect: { onSelectEpisode(video) }
+                            isSeasonWatched: isSeasonWatched(video.season),
+                            onSelect: { onSelectEpisode(video) },
+                            onPlayManually: smartStreamSelection
+                                ? onPlayEpisodeManually.map { play in { play(video) } }
+                                : nil,
+                            onToggleWatched: { toggleWatched(video) },
+                            onMarkWatchedUpTo: { markWatchedUpTo(video) },
+                            onToggleSeasonWatched: { toggleSeasonWatched(video.season) }
                         )
                         .focused($focusedKey, equals: key)
                     }
@@ -245,7 +318,12 @@ private struct PersonEpisodeCard: View {
 
     let video: NuvioVideo
     let isWatched: Bool
+    let isSeasonWatched: Bool
     let onSelect: () -> Void
+    let onPlayManually: (() -> Void)?
+    let onToggleWatched: () -> Void
+    let onMarkWatchedUpTo: () -> Void
+    let onToggleSeasonWatched: () -> Void
 
     @FocusState private var isFocused: Bool
     @AppStorage(SettingsKey.smoothFocus) private var smoothFocus = true
@@ -339,6 +417,56 @@ private struct PersonEpisodeCard: View {
             value: isFocused
         )
         .zIndex(isFocused ? 1 : 0)
+        // The series page's episode menu (`TvEpisodeCard`), with the same entries.
+        .contextMenu {
+            if let onPlayManually {
+                Button {
+                    performAfterMenuDismissal(onPlayManually)
+                } label: {
+                    Label(
+                        L10n.string("action_select_stream_manually", fallback: "Choose Source Manually"),
+                        systemImage: "list.bullet"
+                    )
+                }
+            }
+
+            Button {
+                performAfterMenuDismissal(onToggleWatched)
+            } label: {
+                Label(
+                    isWatched
+                        ? L10n.string("details_mark_as_unwatched", fallback: "Mark as unwatched")
+                        : L10n.string("details_mark_as_watched", fallback: "Mark as watched"),
+                    systemImage: isWatched ? "eye.slash.fill" : "eye.fill"
+                )
+            }
+
+            Button {
+                performAfterMenuDismissal(onMarkWatchedUpTo)
+            } label: {
+                Label(
+                    L10n.string("details_mark_up_to_this_point_as_watched", fallback: "Mark up to this point as watched"),
+                    systemImage: "checklist.checked"
+                )
+            }
+
+            Button {
+                performAfterMenuDismissal(onToggleSeasonWatched)
+            } label: {
+                Label(
+                    isSeasonWatched
+                        ? L10n.string("details_mark_season_as_unwatched", fallback: "Mark season as unwatched")
+                        : L10n.string("details_mark_season_as_watched", fallback: "Mark season as watched"),
+                    systemImage: isSeasonWatched ? "eye.slash" : "eye"
+                )
+            }
+        }
+    }
+
+    /// Runs after the menu has closed, as on the series page: changing the watched store while
+    /// the menu's presentation is still settling makes SwiftUI warn about it.
+    private func performAfterMenuDismissal(_ action: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
     }
 
     private static let dateFormatter: DateFormatter = {
