@@ -32,6 +32,14 @@ struct ScenePersonEpisodeAppearances: Equatable, Sendable {
         return seasons.intersection(creditedSeasons).filter { $0 > 0 }
     }
 
+    /// Credited episodes that are specials (season 0).
+    var specialsCount: Int { episodes.filter { $0.hasPrefix("0:") }.count }
+
+    /// The person is only in specials: nothing of the series itself.
+    var onlySpecials: Bool {
+        !episodes.isEmpty && specialsCount == episodes.count && !seasons.contains { $0 > 0 }
+    }
+
     static func key(season: Int, episode: Int) -> String {
         "\(season):\(episode)"
     }

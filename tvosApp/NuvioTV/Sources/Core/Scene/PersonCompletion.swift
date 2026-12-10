@@ -138,7 +138,7 @@ struct PersonCompletion: Equatable, Sendable {
         let watched = PersonWatchHistoryRail.index(watchedItems)
         let entries = (detail.movies + detail.series)
             .filter { counts($0, today: todayKey) }
-            .map { credit -> Entry in
+            .compactMap { credit -> Entry? in
                 let title = watched[PersonWatchHistoryRail.key(mediaType: credit.mediaType, tmdbId: credit.tmdbId)]
                 guard credit.mediaType == "tv" else {
                     return Entry(credit: credit, progress: title == nil ? 0 : 1, remainingEpisodes: nil, watchedEpisodes: nil)
@@ -153,11 +153,15 @@ struct PersonCompletion: Equatable, Sendable {
         _ credit: ScenePersonMediaCredit,
         watched: PersonWatchHistoryRail.WatchedTitle?,
         appearances: ScenePersonEpisodeAppearances?
-    ) -> Entry {
+    ) -> Entry? {
+        // Specials (season 0) don't count: a person only in specials has nothing to complete.
+        // Which credited episodes are specials is known once the series has watched episodes.
+        if appearances?.onlySpecials == true { return nil }
+        let specials = appearances?.specialsCount ?? 0
         // TMDB's episode count covers every role; the credited episodes when it has none.
         let personEpisodes = max(
-            credit.episodeCount ?? 0,
-            appearances?.episodes.count ?? 0,
+            (credit.episodeCount ?? 0) - specials,
+            (appearances?.episodes.count ?? 0) - specials,
             1
         )
         guard let watched else {
@@ -171,7 +175,8 @@ struct PersonCompletion: Equatable, Sendable {
         guard let seen = PersonWatchHistoryRail.watchedEpisodes(
             watched.episodeKeys,
             credit: credit,
-            appearances: appearances
+            appearances: appearances,
+            includingSpecials: false
         ) else {
             // Marked watched as a whole.
             return Entry(credit: credit, progress: 1, remainingEpisodes: 0, watchedEpisodes: nil)

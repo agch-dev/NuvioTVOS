@@ -179,6 +179,34 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(partial.entries[1].progress, 7.0 / 12.0, accuracy: 0.001)
     }
 
+    func testSpecialsDontCount() throws {
+        // Credited in 4 episodes, one of them a special; and in one series only in a special.
+        let detail = ScenePersonDetail(
+            id: 1,
+            name: "Someone",
+            movies: [movie(1, "Brooklyn")],
+            series: [series(11, "Show", episodes: 4), series(12, "Reunion", episodes: 1)]
+        )
+        let appearances = [
+            11: ScenePersonEpisodeAppearances(episodes: ["1:1", "1:2", "1:3", "0:1"]),
+            12: ScenePersonEpisodeAppearances(episodes: ["0:5"]),
+        ]
+        let watched = [watchedEpisode(11, 1, 1), watchedEpisode(11, 1, 2), watchedEpisode(11, 1, 3), watchedEpisode(12, 0, 5)]
+
+        let completion = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: watched, appearances: appearances, today: today
+        ))
+        XCTAssertEqual(completion.entries.map(\.credit.title), ["Brooklyn", "Show"])
+        XCTAssertEqual(completion.entries[1].progress, 1)
+
+        // The special alone doesn't move it.
+        let onlySpecial = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: [watchedEpisode(11, 0, 1)], appearances: appearances, today: today
+        ))
+        XCTAssertEqual(onlySpecial.entries[1].progress, 0)
+        XCTAssertEqual(onlySpecial.entries[1].remainingEpisodes, 3)
+    }
+
     func testNothingCountsForAHostOnly() {
         let detail = ScenePersonDetail(
             id: 1,

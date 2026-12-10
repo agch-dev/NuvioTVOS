@@ -114,10 +114,14 @@ enum PersonWatchHistoryRail {
     static func watchedEpisodes(
         _ keys: Set<String>,
         credit: ScenePersonMediaCredit,
-        appearances: ScenePersonEpisodeAppearances?
+        appearances: ScenePersonEpisodeAppearances?,
+        includingSpecials: Bool = true
     ) -> Int? {
         guard !keys.isEmpty else { return nil }
-        let credited = credit.episodeCount.flatMap { $0 > 0 ? $0 : nil }
+        // Without specials (the completion): neither watched nor credited ones count.
+        let keys = includingSpecials ? keys : keys.filter { season(ofKey: $0) != 0 }
+        let specials = includingSpecials ? 0 : (appearances?.specialsCount ?? 0)
+        let credited = credit.episodeCount.flatMap { $0 - specials > 0 ? $0 - specials : nil }
         guard let appearances, !(appearances.episodes.isEmpty && appearances.seasons.isEmpty) else {
             // Not known which episodes: never claim more than TMDB credits them in.
             return min(keys.count, credited ?? keys.count)
