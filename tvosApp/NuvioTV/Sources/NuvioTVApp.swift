@@ -3377,6 +3377,24 @@ struct ContentView: View {
                             activeScreen = .details(id: title.id, type: title.type)
                         }
                     },
+                    onPlayEpisodeManually: { title, video, route in
+                        CinemetaCatalogRepository.cacheCatalogMetadata(title.asMeta)
+                        withAnimation(.easeInOut(duration: 0.28)) {
+                            detailsBackStack.append(.personBrowse(person, episodes: route))
+                            detailsFocusEpisode = DetailsEpisodeFocus(
+                                metaID: title.id,
+                                season: video.season,
+                                episode: video.episode,
+                                airDate: CalendarDay(iso: video.released)
+                            )
+                            // Details opens with the stream picker up on the episode, as Continue
+                            // Watching's "Choose Source Manually" does.
+                            reopenStreamPickerOnDetails = true
+                            reopenStreamPickerEpisode = video
+                            reopenStreamPickerResumePosition = nil
+                            activeScreen = .details(id: title.id, type: title.type)
+                        }
+                    },
                     onBack: { leaveDetails() }
                 )
                 .transition(.leavingScreen)
