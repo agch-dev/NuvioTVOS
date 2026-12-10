@@ -537,7 +537,7 @@ struct PersonBrowseView: View {
         from detail: ScenePersonDetail?
     ) async -> (rails: [TmdbNetworkBrowseRail], completion: PersonCompletion?) {
         guard let detail else { return ([], nil) }
-        let watchedItems = WatchedStore.visibleItems()
+        let watchedItems = await PersonWatchHistoryRail.resolvingTmdbIds(WatchedStore.visibleItems(), for: detail)
         let appearances = await PersonWatchHistoryRail.loadAppearances(from: detail, watchedItems: watchedItems)
         let completion = PersonCompletion.make(from: detail, watchedItems: watchedItems, appearances: appearances)
         var list: [TmdbNetworkBrowseRail] = []

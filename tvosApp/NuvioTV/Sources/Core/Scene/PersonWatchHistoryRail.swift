@@ -21,6 +21,7 @@ enum PersonWatchHistoryRail {
         watchedItems: [WatchedStoreItem],
         provider: TmdbSceneCastProvider = TmdbSceneCastProvider()
     ) async -> TmdbNetworkBrowseRail? {
+        let watchedItems = await resolvingTmdbIds(watchedItems, for: detail)
         let appearances = await loadAppearances(from: detail, watchedItems: watchedItems, provider: provider)
         return make(from: detail, watchedItems: watchedItems, appearances: appearances)
     }
@@ -59,8 +60,91 @@ enum PersonWatchHistoryRail {
         }
     }
 
-    /// Returns nil when the person has no watched titles. Credits are matched by TMDB ID, so a
-    /// watched title the store knows only by IMDb ID is not matched. `appearances` (by series
+    /// Gives a TMDB ID to the watched titles the store knows only by IMDb ID, so they match the
+    /// person's credits, which are TMDB's. A mark made from an add-on's page (Cinemeta's "tt…"
+    /// IDs) is stored that way, so without this FBI could be missing from Kathleen Munroe's
+    /// "From your history" though every episode she is in was watched.
+    ///
+    /// Another mark of the same title that carries both IDs gives it for free. Otherwise TMDB is
+    /// asked (`/find`, cached), but only for titles named like one of the person's credits, so
+    /// opening a person costs a request or two, not one per title in the history.
+    static func resolvingTmdbIds(
+        _ items: [WatchedStoreItem],
+        for detail: ScenePersonDetail,
+        resolve: @escaping @Sendable (NuvioMeta) async -> (id: Int, mediaType: String)? = {
+            await TmdbDetailsService.resolveTmdbId(for: $0)
+        }
+    ) async -> [WatchedStoreItem] {
+        var known: [String: Int] = [:]
+        var unresolved: [String: NuvioMeta] = [:]
+        for item in items {
+            guard let imdb = imdbId(of: item.meta) else { continue }
+            if let tmdbId = tmdbId(of: item.meta) {
+                known[imdb] = tmdbId
+            } else if unresolved[imdb] == nil {
+                unresolved[imdb] = item.meta
+            }
+        }
+        let creditNames = Set((detail.movies + detail.series).map { "\($0.mediaType):\(normalizedName($0.title))" })
+        let toAsk = unresolved.filter { imdb, meta in
+            known[imdb] == nil
+                && creditNames.contains("\(meta.isSeries ? "tv" : "movie"):\(normalizedName(meta.name))")
+        }
+        if !toAsk.isEmpty {
+            let found = await withTaskGroup(of: (String, Int?).self) { group in
+                for (imdb, meta) in toAsk {
+                    group.addTask {
+                        guard let resolved = await resolve(meta),
+                              resolved.mediaType == (meta.isSeries ? "tv" : "movie") else {
+                            return (imdb, nil)
+                        }
+                        return (imdb, resolved.id)
+                    }
+                }
+                var result: [String: Int] = [:]
+                for await (imdb, tmdbId) in group {
+                    if let tmdbId { result[imdb] = tmdbId }
+                }
+                return result
+            }
+            known.merge(found) { current, _ in current }
+        }
+        guard !known.isEmpty else { return items }
+        return items.map { item in
+            guard tmdbId(of: item.meta) == nil,
+                  let imdb = imdbId(of: item.meta),
+                  let tmdbId = known[imdb] else {
+                return item
+            }
+            return WatchedStoreItem(
+                meta: item.meta.withTmdbId(tmdbId),
+                watchedAt: item.watchedAt,
+                season: item.season,
+                episode: item.episode,
+                sources: item.sources
+            )
+        }
+    }
+
+    private static func imdbId(of meta: NuvioMeta) -> String? {
+        let raw = meta.imdbId ?? (meta.id.hasPrefix("tt") ? meta.id.split(separator: ":").first.map(String.init) : nil)
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), raw.hasPrefix("tt") else {
+            return nil
+        }
+        return raw
+    }
+
+    /// "S.W.A.T." and "SWAT", "Grey's Anatomy" and "Greys Anatomy" compare equal.
+    static func normalizedName(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .unicodeScalars
+            .filter(CharacterSet.alphanumerics.contains)
+            .map(String.init)
+            .joined()
+    }
+
+    /// Returns nil when the person has no watched titles. Credits are matched by TMDB ID; a
+    /// title the store knows only by IMDb ID needs `resolvingTmdbIds` first. `appearances` (by series
     /// TMDB ID) say which episodes the person is in; without them the count is capped at the
     /// number of episodes TMDB credits them in.
     static func make(
