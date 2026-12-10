@@ -413,7 +413,8 @@ final class TmdbSceneCastProvider: SceneCastProviding {
                 episodeCount: isTv ? item.episodeCount : nil,
                 creditIDs: item.creditId.map { [$0] },
                 genreIds: item.genreIds,
-                releaseDate: (isTv ? item.firstAirDate : item.releaseDate).flatMap { $0.isEmpty ? nil : $0 }
+                releaseDate: (isTv ? item.firstAirDate : item.releaseDate).flatMap { $0.isEmpty ? nil : $0 },
+                castOrder: isTv ? nil : item.order
             )
             
             if isTv {
@@ -590,9 +591,10 @@ private struct TmdbCombinedCreditCastItemPayload: Decodable {
     let episodeCount: Int?
     let creditId: String?
     let genreIds: [Int]?
+    let order: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, name, character, popularity
+        case id, title, name, character, popularity, order
         case genreIds = "genre_ids"
         case episodeCount = "episode_count"
         case creditId = "credit_id"

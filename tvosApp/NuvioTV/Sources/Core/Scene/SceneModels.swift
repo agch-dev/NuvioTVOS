@@ -387,6 +387,9 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
     let genreIds: [Int]?
     /// "yyyy-MM-dd": the movie's release or the series' first air date; empty when unannounced.
     let releaseDate: String?
+    /// For a movie: the person's place in the cast, from TMDB (0 is the top billing). Nil for a
+    /// series, where TMDB has none, and when unknown.
+    let castOrder: Int?
 
     init(
         id: String = UUID().uuidString,
@@ -401,7 +404,8 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         episodeCount: Int? = nil,
         creditIDs: [String]? = nil,
         genreIds: [Int]? = nil,
-        releaseDate: String? = nil
+        releaseDate: String? = nil,
+        castOrder: Int? = nil
     ) {
         self.id = id
         self.tmdbId = tmdbId
@@ -416,6 +420,7 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
         self.creditIDs = creditIDs
         self.genreIds = genreIds
         self.releaseDate = releaseDate
+        self.castOrder = castOrder
     }
     
     /// This credit with another role of the same person in the same title merged in.
@@ -437,7 +442,8 @@ struct ScenePersonMediaCredit: Identifiable, Codable, Equatable, Hashable, Senda
             episodeCount: episodes,
             creditIDs: credits.isEmpty ? nil : credits,
             genreIds: genreIds ?? other.genreIds,
-            releaseDate: releaseDate ?? other.releaseDate
+            releaseDate: releaseDate ?? other.releaseDate,
+            castOrder: [castOrder, other.castOrder].compactMap { $0 }.min()
         )
     }
 

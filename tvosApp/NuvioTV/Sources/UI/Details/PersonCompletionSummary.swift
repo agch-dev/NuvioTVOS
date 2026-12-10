@@ -3,8 +3,9 @@ import SwiftUI
 /// The green of the watched check mark, for the completion ring and bars.
 private let completionGreen = Color(red: 0.10, green: 0.68, blue: 0.34)
 
-/// Under a person's biography: the share of their work the user watched, as a ring, the level
-/// reached, and a bar of the four levels. Not focusable, like the rest of the hero.
+/// Under a person's biography: the share of their titles the user watched, as a ring, the fan
+/// level reached with a bar of the three levels, and the Completionist badge once everything is
+/// watched. Not focusable, like the rest of the hero.
 struct PersonCompletionSummary: View {
     let completion: PersonCompletion
 
@@ -25,13 +26,10 @@ struct PersonCompletionSummary: View {
                     .foregroundColor(.white)
 
                     if completion.level != .none {
-                        Text(completion.level.title)
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundColor(completionGreen)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(completionGreen.opacity(0.16)))
-                            .overlay(Capsule().stroke(completionGreen.opacity(0.45), lineWidth: 1))
+                        badge(completion.level.title, filled: false)
+                    }
+                    if completion.isComplete {
+                        badge(PersonCompletion.Level.completionistTitle, filled: true)
                     }
                 }
 
@@ -46,9 +44,25 @@ struct PersonCompletionSummary: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func badge(_ title: String, filled: Bool) -> some View {
+        HStack(spacing: 6) {
+            if filled {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 16, weight: .semibold))
+            }
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+        }
+        .foregroundColor(filled ? .white : completionGreen)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(filled ? completionGreen : completionGreen.opacity(0.16)))
+        .overlay(Capsule().stroke(completionGreen.opacity(filled ? 1 : 0.45), lineWidth: 1))
+    }
+
     /// Whole percent, never 100 before everything is watched.
     private var percent: Int {
-        completion.level == .completionist ? 100 : min(Int((completion.fraction * 100).rounded(.down)), 99)
+        completion.isComplete ? 100 : min(Int((completion.fraction * 100).rounded(.down)), 99)
     }
 
     private var ring: some View {
@@ -67,9 +81,16 @@ struct PersonCompletionSummary: View {
         .frame(width: 76, height: 76)
     }
 
+    /// The next level and how far it is; when there is none to reach, what is left to complete.
     private var nextStep: String {
         guard let next = completion.level.next, let titles = completion.titlesToNextLevel else {
-            return L10n.string("person_completion_done", fallback: "You've watched everything")
+            if completion.isComplete {
+                return L10n.string("person_completion_done", fallback: "You've watched everything")
+            }
+            let left = completion.titlesLeft
+            return left == 1
+                ? L10n.string("person_completion_left_one", fallback: "1 title left to complete")
+                : L10n.format("person_completion_left_many", fallback: "%d titles left to complete", left)
         }
         return titles == 1
             ? L10n.format("person_completion_next_one", fallback: "1 more title to %@", next.title)
@@ -82,8 +103,10 @@ struct PersonCompletionSummary: View {
             HStack(spacing: 6) {
                 ForEach(Array(milestones.enumerated()), id: \.element) { index, level in
                     let lower = index == 0 ? 0 : milestones[index - 1].threshold
-                    let filled = (completion.fraction - lower) / (level.threshold - lower)
-                    PersonCompletionBar(progress: completion.level == .completionist ? 1 : filled)
+                    let filled = (completion.fanFraction - lower) / (level.threshold - lower)
+                    // A segment fills up only once its level is reached (Fan and Superfan
+                    // also need enough lead and supporting roles).
+                    PersonCompletionBar(progress: level <= completion.level ? 1 : min(filled, 0.97))
                         .frame(height: 8)
                 }
             }
