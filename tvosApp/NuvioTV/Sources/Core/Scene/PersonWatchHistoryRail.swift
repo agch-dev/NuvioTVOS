@@ -105,17 +105,23 @@ enum PersonWatchHistoryRail {
     ) -> Int? {
         guard !keys.isEmpty else { return nil }
         let credited = credit.episodeCount.flatMap { $0 > 0 ? $0 : nil }
-        if let appearances, !appearances.episodes.isEmpty {
-            return keys.intersection(appearances.episodes).count
+        guard let appearances, !(appearances.episodes.isEmpty && appearances.seasons.isEmpty) else {
+            // Not known which episodes: never claim more than TMDB credits them in.
+            return min(keys.count, credited ?? keys.count)
         }
-        if let appearances, !appearances.seasons.isEmpty {
-            let inSeasons = keys.filter { key in
-                key.split(separator: ":").first.flatMap { Int($0) }.map(appearances.seasons.contains) ?? false
-            }.count
-            return min(inSeasons, credited ?? inSeasons)
-        }
-        // Not known which episodes: never claim more than TMDB credits them in.
-        return min(keys.count, credited ?? keys.count)
+        // TMDB lists the episodes of a guest or recurring role, and the seasons of a regular
+        // one (with no episodes); one person can have both, like Felicity Smoak in Arrow:
+        // recurring in season 1, a regular in 2–7. Specials count only by episode.
+        let creditedSeasons = Set(appearances.episodes.compactMap(season(ofKey:)))
+        let regularSeasons = appearances.seasons.subtracting(creditedSeasons).filter { $0 > 0 }
+        let inPerson = keys.filter { key in
+            appearances.episodes.contains(key) || season(ofKey: key).map(regularSeasons.contains) == true
+        }.count
+        return min(inPerson, credited ?? inPerson)
+    }
+
+    private static func season(ofKey key: String) -> Int? {
+        key.split(separator: ":").first.flatMap { Int($0) }
     }
 
     /// The watched episodes of a series ("season:episode" keys), matched by TMDB ID.
