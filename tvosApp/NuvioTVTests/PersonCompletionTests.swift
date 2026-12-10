@@ -76,11 +76,12 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(completion.watched, 2.25, accuracy: 0.001)
         XCTAssertEqual(completion.fraction, 0.5625, accuracy: 0.001)
         // Arrow (4 episodes) is a supporting role, Supergirl (1) a guest spot:
-        // 1 + 0.6 × 0.25 + 0.25 = 1.4 of 2.85 points, short of Fan's half and 2 notable points.
+        // 1 + 0.6 × 0.25 + 0.25 = 1.4 of 2.85 points, short of Fan's half and 3 notable points.
         XCTAssertEqual(completion.points, 1.4, accuracy: 0.001)
         XCTAssertEqual(completion.fanGoal, 2.85, accuracy: 0.001)
         XCTAssertEqual(completion.level, .curious)
-        XCTAssertEqual(completion.titlesToNextLevel, 1) // Brooklyn
+        // Even with Brooklyn and the rest of Arrow, 2.6 notable points never make a Fan.
+        XCTAssertNil(completion.titlesToNextLevel)
         XCTAssertEqual(completion.entries[2].remainingEpisodes, 3)
     }
 
@@ -112,8 +113,8 @@ final class PersonCompletionTests: XCTestCase {
 
         XCTAssertEqual(try completion(watching: []).level, .none)
         XCTAssertEqual(try completion(watching: [1]).level, .curious)
-        XCTAssertEqual(try completion(watching: [1, 2]).level, .fan)
-        // 75% of the goal, but Superfan needs 5 points of lead and supporting roles.
+        // Half the goal, but Fan needs 3 points of lead and supporting roles.
+        XCTAssertEqual(try completion(watching: [1, 2]).level, .curious)
         XCTAssertEqual(try completion(watching: [1, 2, 3]).level, .fan)
         let all = try completion(watching: [1, 2, 3, 4])
         XCTAssertEqual(all.level, .fan)
@@ -123,9 +124,10 @@ final class PersonCompletionTests: XCTestCase {
         let none = try completion(watching: [])
         XCTAssertEqual(none.titlesToNextLevel, 1)
         XCTAssertFalse(none.hasProgress)
+        XCTAssertEqual(try completion(watching: [1, 2]).titlesToNextLevel, 1)
         // Superfan is out of reach.
-        XCTAssertNil(try completion(watching: [1, 2]).titlesToNextLevel)
-        XCTAssertEqual(try completion(watching: [1, 2]).titlesLeft, 2)
+        XCTAssertNil(try completion(watching: [1, 2, 3]).titlesToNextLevel)
+        XCTAssertEqual(try completion(watching: [1, 2, 3]).titlesLeft, 1)
     }
 
     func testALongCareerMakesASuperfanWithoutWatchingItAll() throws {
@@ -180,7 +182,7 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(completion.points, 5, accuracy: 0.001)
         XCTAssertEqual(completion.fanGoal, 9, accuracy: 0.001)
         XCTAssertEqual(completion.level, .curious)
-        XCTAssertEqual(completion.titlesToNextLevel, 2)
+        XCTAssertEqual(completion.titlesToNextLevel, 3)
         XCTAssertEqual(completion.toComplete.map(\.credit.title), ["Lead 1", "Lead 2", "Lead 3", "Lead 4"])
     }
 

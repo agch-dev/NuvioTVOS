@@ -10,8 +10,9 @@ import Foundation
 /// - **Fan level** (Curious, Fan, Superfan): how much of the work that matters the user watched.
 ///   Each title weighs by the person's role in it (a lead 1, a supporting role 0.6, a cameo
 ///   0.25), the goal is capped at `fanGoalCap` points so a huge career can still be mastered,
-///   and Fan and Superfan also need a minimum of points from lead and supporting roles, so
-///   watching the three titles of a short career doesn't make a Superfan.
+///   and Fan and Superfan also need a minimum of points from lead and supporting roles (about
+///   three and eight leads), so watching the few titles of a short career doesn't make a
+///   Superfan.
 ///
 /// Talk shows, reality and news, and appearances as themselves (interviews, award shows), are
 /// left out.
@@ -33,8 +34,8 @@ struct PersonCompletion: Equatable, Sendable {
         var minimumNotablePoints: Double {
             switch self {
             case .none, .curious: return 0
-            case .fan: return 2
-            case .superfan: return 5
+            case .fan: return 3
+            case .superfan: return 8
             }
         }
 
