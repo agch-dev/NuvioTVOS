@@ -171,6 +171,43 @@ final class TraktLibraryMutationOwnershipTests: XCTestCase {
         ))
     }
 
+    /// Opening Library starts a pull that hydrates titles one by one. A title
+    /// removed while that pull is still running must stay removed: the forced
+    /// refresh after the removal has to pull Trakt again, not wait for the
+    /// older pull and keep the list it fetched before the removal.
+    @MainActor
+    func testRemovalDuringInFlightRefreshIsNotRestoredByThatRefresh() async throws {
+        let viewModel = LibraryViewModel()
+        let staleItem = LibraryStoreItem(meta: meta, addedAt: Date())
+        var fetchCount = 0
+        var releaseStaleFetch: CheckedContinuation<Void, Never>?
+        viewModel.fetchRemoteLibrary = { _, onSnapshot in
+            fetchCount += 1
+            guard fetchCount == 1 else { return [] }
+            // The pull that started before the removal still lists the title.
+            _ = onSnapshot?([staleItem])
+            await withCheckedContinuation { releaseStaleFetch = $0 }
+            _ = onSnapshot?([staleItem])
+            return [staleItem]
+        }
+
+        let staleRefresh = Task { await viewModel.refreshSelectedLibrary() }
+        for _ in 0..<1_000 where releaseStaleFetch == nil { await Task.yield() }
+        XCTAssertEqual(viewModel.items.map(\.id), [meta.id])
+
+        viewModel.applyTraktMutation(try makeMutation())
+        XCTAssertTrue(viewModel.items.isEmpty)
+        let forcedRefresh = Task { await viewModel.refreshSelectedLibrary(force: true) }
+        for _ in 0..<1_000 where fetchCount < 2 { await Task.yield() }
+
+        releaseStaleFetch?.resume()
+        await staleRefresh.value
+        await forcedRefresh.value
+
+        XCTAssertEqual(fetchCount, 2, "The forced refresh must pull the library again.")
+        XCTAssertTrue(viewModel.items.isEmpty, "The removed title came back from the older pull.")
+    }
+
     private var meta: NuvioMeta { NuvioMeta(id: "tt-library-\(profileA)", name: "Test", type: "movie") }
 
     private func activate(_ profileID: String) {

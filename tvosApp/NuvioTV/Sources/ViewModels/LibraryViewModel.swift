@@ -61,6 +61,13 @@ public class LibraryViewModel: ObservableObject {
     private var lastLibraryHistorySyncRequest: [String: Date] = [:]
     private let libraryHistorySyncHandler: LibraryHistorySyncHandler
     private let repository: CatalogRepository = CinemetaCatalogRepository()
+    /// The selected provider's library pull. Tests replace it to hold a refresh open.
+    var fetchRemoteLibrary: @MainActor (
+        CatalogRepository,
+        LibraryMetadataHydrator.SnapshotHandler?
+    ) async -> [LibraryStoreItem]? = { repository, onSnapshot in
+        await SelectedLibraryService.fetchLibrary(repository: repository, onSnapshot: onSnapshot)
+    }
     
     public enum SortOption: String, CaseIterable, Identifiable {
         case dateAdded = "Date Added"
@@ -512,8 +519,15 @@ public class LibraryViewModel: ObservableObject {
         let refreshIdentity = "\(source.rawValue)\u{1f}\(profileID ?? "default")\u{1f}\(watchedContext.displayOwner.accountBindingId ?? "none")"
 
         if let existingTask = inFlightRefreshTask, inFlightRefreshIdentity == refreshIdentity {
-            await existingTask.value
-            return
+            guard force else {
+                await existingTask.value
+                return
+            }
+            // A forced refresh follows a change, such as a title removed from the
+            // library. The running pull may have fetched the list before that
+            // change, and its later snapshots would put the title back, so it is
+            // replaced (the new generation below makes it drop its results).
+            existingTask.cancel()
         }
 
         if !force,
@@ -569,9 +583,9 @@ public class LibraryViewModel: ObservableObject {
                 )
             }
 
-            guard let remoteItems = await SelectedLibraryService.fetchLibrary(
-                repository: self.repository,
-                onSnapshot: onSnapshot
+            guard let remoteItems = await self.fetchRemoteLibrary(
+                self.repository,
+                onSnapshot
             ), self.isCurrentRemoteRefresh(
                 generation: generation,
                 profileID: profileID,
