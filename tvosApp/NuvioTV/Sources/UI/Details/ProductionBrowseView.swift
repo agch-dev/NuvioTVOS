@@ -689,6 +689,34 @@ struct PersonBrowseView: View {
         .ignoresSafeArea(edges: .top)
         .onExitCommand(perform: onBack)
         .task(id: person.id) { await loadPerson() }
+        // A title marked watched (here, or on a Details page opened from here) moves the
+        // progress, "From your history" and "To complete". Also runs when the page comes back.
+        .task(id: WatchedBadgeSignals.shared.generation) { await refreshWatched() }
+    }
+
+    /// Makes the rails and the progress again from the watched store, the person's credits
+    /// kept. Waits a moment first: a sync marks many titles in a burst, each bumping the signal.
+    private func refreshWatched() async {
+        guard let loaded = detail, !person.hasAniListPage, !isLoading else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        let made = await Self.makeRails(from: loaded)
+        guard !Task.isCancelled, made.rails != rails || made.completion != completion else { return }
+        rails = made.rails
+        completion = made.completion
+        keepFocus(in: made.rails)
+    }
+
+    /// The focused card can leave its rail (a title finished leaves "To complete"): focus
+    /// then goes to the first card of the same rail, or of the page.
+    private func keepFocus(in rails: [TmdbNetworkBrowseRail]) {
+        guard let focused = focusedCardID,
+              !rails.contains(where: { $0.items.contains { $0.focusID == focused } }) else {
+            return
+        }
+        let railID = focused.split(separator: ":").first.map(String.init)
+        let sameRail = rails.first { $0.id == railID && !$0.items.isEmpty }
+        focusedCardID = (sameRail ?? rails.first { !$0.items.isEmpty })?.items.first?.focusID
     }
 
     /// Loads the page once. The "Episodes with…" page, shown first on Back from one of its
