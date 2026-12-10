@@ -146,4 +146,72 @@ final class PersonWatchHistoryRailTests: XCTestCase {
         XCTAssertNil(PersonWatchHistoryRail.make(from: detail, watchedItems: []))
         XCTAssertNil(PersonWatchHistoryRail.make(from: detail, watchedItems: [WatchedStoreItem(meta: other, watchedAt: date(1))]))
     }
+
+    // MARK: - Titles known only by IMDb ID
+
+    private let munroe = ScenePersonDetail(
+        id: 168610,
+        name: "Kathleen Munroe",
+        series: [
+            ScenePersonMediaCredit(tmdbId: 80748, title: "FBI", mediaType: "tv", character: "Rina Trenholm", episodeCount: 8),
+            ScenePersonMediaCredit(tmdbId: 71790, title: "S.W.A.T.", mediaType: "tv", character: "Alicia Baldwin", episodeCount: 1)
+        ]
+    )
+
+    func testResolvesSeriesKnownOnlyByImdbIdThatThePersonIsIn() async throws {
+        // Marked from Cinemeta's pages: IMDb IDs only.
+        let fbi = NuvioMeta(id: "tt7491982", name: "FBI", type: "series")
+        let swat = NuvioMeta(id: "tt6111130", name: "SWAT", type: "series")
+        let other = NuvioMeta(id: "tt0000002", name: "Something Else", type: "series")
+        let watched = [
+            WatchedStoreItem(meta: fbi, watchedAt: date(5), season: 3, episode: 2),
+            WatchedStoreItem(meta: swat, watchedAt: date(9), season: 3, episode: 18),
+            WatchedStoreItem(meta: other, watchedAt: date(1), season: 1, episode: 1)
+        ]
+        let asked = AskedIDs()
+
+        let resolved = await PersonWatchHistoryRail.resolvingTmdbIds(watched, for: munroe) { meta in
+            await asked.add(meta.id)
+            switch meta.id {
+            case "tt7491982": return (80748, "tv")
+            case "tt6111130": return (71790, "tv")
+            default: return nil
+            }
+        }
+
+        let askedIDs = await asked.ids
+        XCTAssertEqual(askedIDs, ["tt7491982", "tt6111130"], "only titles named like a credit are looked up")
+        let rail = try XCTUnwrap(PersonWatchHistoryRail.make(from: munroe, watchedItems: resolved))
+        XCTAssertEqual(rail.items.map(\.name), ["S.W.A.T.", "FBI"])
+    }
+
+    func testTakesTheTmdbIdFromAnotherMarkOfTheSameTitle() async throws {
+        let fromTrakt = NuvioMeta(id: "tt7491982", name: "FBI", imdbId: "tt7491982", tmdbId: 80748, type: "series")
+        let fromAddon = NuvioMeta(id: "tt7491982", name: "FBI", type: "series")
+        let watched = [
+            WatchedStoreItem(meta: fromTrakt, watchedAt: date(1), season: 1, episode: 1),
+            WatchedStoreItem(meta: fromAddon, watchedAt: date(2), season: 3, episode: 2)
+        ]
+
+        let resolved = await PersonWatchHistoryRail.resolvingTmdbIds(watched, for: munroe) { _ in
+            XCTFail("no lookup needed")
+            return nil
+        }
+
+        XCTAssertEqual(PersonWatchHistoryRail.watchedEpisodeKeys(seriesTmdbId: 80748, in: resolved), ["1:1", "3:2"])
+    }
+
+    func testIgnoresALookupOfTheWrongType() async {
+        let movie = NuvioMeta(id: "tt9999999", name: "FBI", type: "movie")
+        let resolved = await PersonWatchHistoryRail.resolvingTmdbIds(
+            [WatchedStoreItem(meta: movie, watchedAt: date(1))],
+            for: munroe
+        ) { _ in (80748, "tv") }
+        XCTAssertNil(PersonWatchHistoryRail.make(from: munroe, watchedItems: resolved))
+    }
+}
+
+private actor AskedIDs {
+    private(set) var ids: Set<String> = []
+    func add(_ id: String) { ids.insert(id) }
 }
