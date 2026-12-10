@@ -39,7 +39,17 @@ enum PersonWatchHistoryRail {
         return await withTaskGroup(of: (Int, ScenePersonEpisodeAppearances?).self) { group in
             for credit in watchedSeries {
                 let creditIDs = credit.creditIDs ?? []
-                group.addTask { (credit.tmdbId, await provider.fetchAppearances(creditIDs: creditIDs)) }
+                group.addTask {
+                    guard var found = await provider.fetchAppearances(creditIDs: creditIDs) else {
+                        return (credit.tmdbId, nil)
+                    }
+                    // Only when TMDB's credit doesn't add up: how long those seasons are.
+                    if !found.ambiguousSeasons.isEmpty,
+                       let sizes = await provider.fetchSeasonSizes(tvId: credit.tmdbId) {
+                        found.seasonSizes = sizes.filter { found.ambiguousSeasons.contains($0.key) }
+                    }
+                    return (credit.tmdbId, found)
+                }
             }
             var result: [Int: ScenePersonEpisodeAppearances] = [:]
             for await (tmdbId, found) in group {
@@ -115,8 +125,14 @@ enum PersonWatchHistoryRail {
         // TMDB lists the episodes of a guest or recurring role, and the seasons of a regular
         // one (with no episodes); one person can have both, like Felicity Smoak in Arrow:
         // recurring in season 1, a regular in 2–7. Specials count only by episode.
+        // A season listed both ways (Vixen season 2: a regular's, plus 2x04 credited alone)
+        // counts only its credited episodes, unless all of it is watched: then it's whole.
         let creditedSeasons = Set(appearances.episodes.compactMap(season(ofKey:)))
-        let regularSeasons = appearances.seasons.subtracting(creditedSeasons).filter { $0 > 0 }
+        let watchedWhole = appearances.ambiguousSeasons.filter { season in
+            guard let size = appearances.seasonSizes[season], size > 0 else { return false }
+            return (1...size).allSatisfy { keys.contains(ScenePersonEpisodeAppearances.key(season: season, episode: $0)) }
+        }
+        let regularSeasons = appearances.seasons.subtracting(creditedSeasons).union(watchedWhole).filter { $0 > 0 }
         let inPerson = keys.filter { key in
             appearances.episodes.contains(key) || season(ofKey: key).map(regularSeasons.contains) == true
         }.count

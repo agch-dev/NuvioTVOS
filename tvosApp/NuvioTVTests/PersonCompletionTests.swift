@@ -153,6 +153,32 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertEqual(marked.toComplete.map(\.credit.title), ["Brooklyn"])
     }
 
+    func testAmbiguousSeasonCountsWholeOnlyWhenAllOfItIsWatched() throws {
+        // Vixen again, played episode by episode, now knowing season 2 has 6 episodes.
+        let detail = ScenePersonDetail(
+            id: 1,
+            name: "Emily Bett Rickards",
+            movies: [movie(1, "Brooklyn")],
+            series: [series(11, "Vixen", episodes: 12, character: "Felicity Smoak (voice)")]
+        )
+        var appearances = ScenePersonEpisodeAppearances(episodes: ["2:4"], seasons: [1, 2])
+        appearances.seasonSizes = [2: 6]
+        XCTAssertEqual(appearances.ambiguousSeasons, [2])
+        let allEpisodes = (1...2).flatMap { season in (1...6).map { watchedEpisode(11, season, $0) } }
+
+        let all = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: allEpisodes, appearances: [11: appearances], today: today
+        ))
+        XCTAssertEqual(all.entries[1].progress, 1)
+
+        // Season 2 without 2x06: only 2x04 of it is known to be hers.
+        let most = allEpisodes.filter { !($0.season == 2 && $0.episode == 6) }
+        let partial = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: most, appearances: [11: appearances], today: today
+        ))
+        XCTAssertEqual(partial.entries[1].progress, 7.0 / 12.0, accuracy: 0.001)
+    }
+
     func testNothingCountsForAHostOnly() {
         let detail = ScenePersonDetail(
             id: 1,

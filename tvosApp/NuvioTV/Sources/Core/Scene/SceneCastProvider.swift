@@ -21,6 +21,16 @@ extension SceneCastProviding {
 struct ScenePersonEpisodeAppearances: Equatable, Sendable {
     var episodes: Set<String> = []
     var seasons: Set<Int> = []
+    /// Episodes per season, read only for seasons TMDB lists as a regular's while also
+    /// crediting single episodes in them (Vixen season 2); see `ambiguousSeasons`.
+    var seasonSizes: [Int: Int] = [:]
+
+    /// Seasons listed as a regular's that also have single credited episodes: TMDB doesn't
+    /// say whether the person is in all of the season or only those episodes.
+    var ambiguousSeasons: Set<Int> {
+        let creditedSeasons = Set(episodes.compactMap { $0.split(separator: ":").first.flatMap { Int($0) } })
+        return seasons.intersection(creditedSeasons).filter { $0 > 0 }
+    }
 
     static func key(season: Int, episode: Int) -> String {
         "\(season):\(episode)"
@@ -31,6 +41,27 @@ private final class ScenePersonAppearancesCacheBox: @unchecked Sendable {
     let appearances: ScenePersonEpisodeAppearances
     init(appearances: ScenePersonEpisodeAppearances) {
         self.appearances = appearances
+    }
+}
+
+private final class ScenePersonSeasonSizesCacheBox: @unchecked Sendable {
+    let sizes: [Int: Int]
+    init(sizes: [Int: Int]) {
+        self.sizes = sizes
+    }
+}
+
+private struct TmdbTvSeasonSizesPayload: Decodable {
+    let seasons: [Season]?
+
+    struct Season: Decodable {
+        let seasonNumber: Int?
+        let episodeCount: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case seasonNumber = "season_number"
+            case episodeCount = "episode_count"
+        }
     }
 }
 
@@ -425,6 +456,29 @@ final class TmdbSceneCastProvider: SceneCastProviding {
     }
 
     private static let appearancesCache = NSCache<NSString, ScenePersonAppearancesCacheBox>()
+    private static let seasonSizesCache = NSCache<NSString, ScenePersonSeasonSizesCacheBox>()
+
+    /// How many episodes each season of a series has, from TMDB's `/tv/{id}`.
+    func fetchSeasonSizes(tvId: Int) async -> [Int: Int]? {
+        let cacheKey = String(tvId) as NSString
+        if let cached = Self.seasonSizesCache.object(forKey: cacheKey) {
+            return cached.sizes
+        }
+        guard let apiKey = apiKeyProvider(), !apiKey.isEmpty,
+              let url = URL(string: "https://api.themoviedb.org/3/tv/\(tvId)?api_key=\(apiKey)"),
+              let (data, response) = try? await urlSession.data(from: url),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let payload = try? JSONDecoder().decode(TmdbTvSeasonSizesPayload.self, from: data) else {
+            return nil
+        }
+        var sizes: [Int: Int] = [:]
+        for season in payload.seasons ?? [] {
+            guard let number = season.seasonNumber, let count = season.episodeCount, count > 0 else { continue }
+            sizes[number] = count
+        }
+        Self.seasonSizesCache.setObject(ScenePersonSeasonSizesCacheBox(sizes: sizes), forKey: cacheKey)
+        return sizes
+    }
 
     /// The episodes (or, for a regular, the seasons) a person's roles in a series cover, from
     /// TMDB's `/credit/{id}`. Nil when none of the credits could be read.
