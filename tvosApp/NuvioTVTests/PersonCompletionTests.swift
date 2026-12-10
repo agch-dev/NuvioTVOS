@@ -126,6 +126,33 @@ final class PersonCompletionTests: XCTestCase {
         XCTAssertNil(completion.titlesToNextLevel)
     }
 
+    func testSeriesMarkedWatchedLeavesToCompleteEvenWhenTmdbCreditsDontAddUp() throws {
+        // Vixen: TMDB credits 12 episodes, lists both seasons, and also credits 2x04 alone,
+        // so only season 1 and 2x04 can be matched (7 of 12).
+        let detail = ScenePersonDetail(
+            id: 1,
+            name: "Emily Bett Rickards",
+            movies: [movie(1, "Brooklyn"), movie(2, "Calamity Jane"), movie(3, "Queen of the Ring")],
+            series: [series(11, "Vixen", episodes: 12, character: "Felicity Smoak (voice)")]
+        )
+        let appearances = [11: ScenePersonEpisodeAppearances(episodes: ["2:4"], seasons: [1, 2])]
+        let allEpisodes = (1...2).flatMap { season in (1...6).map { watchedEpisode(11, season, $0) } }
+        let movies = [watchedMovie(2), watchedMovie(3)]
+
+        let played = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: movies + allEpisodes, appearances: appearances, today: today
+        ))
+        XCTAssertEqual(played.entries[3].progress, 7.0 / 12.0, accuracy: 0.001)
+
+        // "Mark as watched" also marks the series itself.
+        let whole = WatchedStoreItem(meta: NuvioMeta(id: "tmdb:11", name: "", tmdbId: 11, type: "series"), watchedAt: today)
+        let marked = try XCTUnwrap(PersonCompletion.make(
+            from: detail, watchedItems: movies + [whole] + allEpisodes, appearances: appearances, today: today
+        ))
+        XCTAssertEqual(marked.entries[3].progress, 1)
+        XCTAssertEqual(marked.toComplete.map(\.credit.title), ["Brooklyn"])
+    }
+
     func testNothingCountsForAHostOnly() {
         let detail = ScenePersonDetail(
             id: 1,

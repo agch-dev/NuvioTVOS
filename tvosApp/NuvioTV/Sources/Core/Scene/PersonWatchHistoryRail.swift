@@ -9,6 +9,9 @@ enum PersonWatchHistoryRail {
     struct WatchedTitle {
         var lastWatchedAt: Date
         var episodeKeys: Set<String>
+        /// The series is marked watched as a whole ("Mark as watched" on its card or page
+        /// marks every episode and the series itself).
+        var markedWhole = false
     }
 
     /// Builds the rail and reads, for each watched series, which episodes the person is in, so
@@ -140,6 +143,8 @@ enum PersonWatchHistoryRail {
             title.lastWatchedAt = max(title.lastWatchedAt, item.watchedAt)
             if let season = item.season, let episode = item.episode {
                 title.episodeKeys.insert(ScenePersonEpisodeAppearances.key(season: season, episode: episode))
+            } else if mediaType == "tv" {
+                title.markedWhole = true
             }
             result[key] = title
         }

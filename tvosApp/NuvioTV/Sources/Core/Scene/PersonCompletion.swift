@@ -163,6 +163,11 @@ struct PersonCompletion: Equatable, Sendable {
         guard let watched else {
             return Entry(credit: credit, progress: 0, remainingEpisodes: personEpisodes, watchedEpisodes: 0)
         }
+        // Marked watched as a whole: done, whatever TMDB says of the person's episodes (it
+        // can't always be matched: Vixen credits a regular in both seasons, plus one episode).
+        if watched.markedWhole {
+            return Entry(credit: credit, progress: 1, remainingEpisodes: 0, watchedEpisodes: nil)
+        }
         guard let seen = PersonWatchHistoryRail.watchedEpisodes(
             watched.episodeKeys,
             credit: credit,
