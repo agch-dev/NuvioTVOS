@@ -333,7 +333,7 @@ struct SearchView: View {
                     .padding(.top, 16)
                     .padding(.horizontal, SearchGridMetrics.gridContentInset)
             }
-            LazyVGrid(columns: gridColumns, alignment: .leading, spacing: SearchGridMetrics.posterGap) {
+            LazyVGrid(columns: gridColumns, alignment: .center, spacing: SearchGridMetrics.posterGap) {
                 ForEach(visibleResults) { item in
                     PosterGridCard(
                         meta: item,
