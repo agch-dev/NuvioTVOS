@@ -462,6 +462,10 @@ struct NativeSearchView: View {
                                       !discoverOverlayTransitionActive else { return }
                                 showKeyboard()
                             },
+                            isKeyboardCollapsed: !searchPresented,
+                            onOpenKeyboard: {
+                                showKeyboard()
+                            },
                             parentTransitionActive: $discoverOverlayTransitionActive
                         )
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -688,6 +692,13 @@ struct NativeSearchView: View {
             searchPresented = false
             focusedResultID = nil
             focusedFilterID = "type:\(SearchContentType.people.rawValue)"
+            return
+        }
+        if effectiveLayoutMode == .linear,
+           !searchPresented,
+           visibleResults.isEmpty || focusedResultID == visibleResults.first?.id {
+            transferFirstRowFocusToKeyboard()
+            clearRecentFocused = false
             return
         }
         returnToResultsTop()
@@ -1049,7 +1060,7 @@ struct NativeSearchView: View {
                     .padding(.horizontal, NativeSearchGridMetrics.gridContentInset)
                 }
 
-                LazyVGrid(columns: cols, alignment: .leading, spacing: NativeSearchGridMetrics.linearPosterGap) {
+                LazyVGrid(columns: cols, alignment: .center, spacing: NativeSearchGridMetrics.linearPosterGap) {
                     ForEach(Array(visibleResults.enumerated()), id: \.element.id) { index, item in
                         PosterGridCard(
                             meta: item,
@@ -1118,6 +1129,9 @@ struct NativeSearchView: View {
                             .onAppear { updateNativeGridColumnCount(for: geometry.size.width) }
                             .onChange(of: geometry.size.width) { _, width in
                                 updateNativeGridColumnCount(for: width)
+                            }
+                            .onChange(of: cardSizeScale) { _, _ in
+                                updateNativeGridColumnCount(for: geometry.size.width)
                             }
                     }
                 }
@@ -1326,30 +1340,78 @@ struct NativeSearchKeyboardHost: View {
     var topPadding: CGFloat = 56
     /// Defaults to a compact height until the detector measures the native key plane.
     var expandedHeight: CGFloat = 220
-    var collapsedHeight: CGFloat = 110
+    var collapsedHeight: CGFloat = 96
     var onSubmit: (() -> Void)? = nil
 
+    static func collapsedBarContent(text: String, prompt: String) -> (displayText: String, isPlaceholder: Bool) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed.isEmpty ? prompt : text, trimmed.isEmpty)
+    }
+
+    var bodyHeight: CGFloat {
+        isPresented ? (expandedHeight + topPadding) : (collapsedHeight + topPadding)
+    }
+
     var body: some View {
-        NavigationStack {
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .searchable(text: $text, prompt: prompt)
-                .onSubmit(of: .search) {
-                    onSubmit?()
-                }
-                #if os(tvOS)
-                .toolbar(.hidden, for: .navigationBar)
-                #endif
+        ZStack(alignment: .topLeading) {
+            NavigationStack {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .searchable(text: $text, prompt: prompt)
+                    .onSubmit(of: .search) {
+                        onSubmit?()
+                    }
+                    #if os(tvOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    #endif
+            }
+            .padding(.top, topPadding)
+            .opacity(isPresented ? 1 : 0)
+            .allowsHitTesting(isPresented)
+            .accessibilityHidden(!isPresented)
+
+            if !isPresented {
+                collapsedSearchBar
+                    .padding(.top, topPadding)
+                    .padding(.horizontal, NativeSearchGridMetrics.pageInset)
+                    .transition(.opacity)
+            }
         }
-        .padding(.top, topPadding)
         .frame(maxWidth: .infinity, alignment: .top)
         .frame(
-            height: isPresented ? (expandedHeight + topPadding) : (collapsedHeight + topPadding),
+            height: bodyHeight,
             alignment: .top
         )
+        // Clip vertically to collapse the keyboard without slicing focused edge keys
+        // (globe / backspace) that scale slightly past the horizontal safe area.
+        .padding(.horizontal, 80)
         .clipped()
+        .padding(.horizontal, -80)
         .disabled(isDisabled)
         .animation(.easeInOut(duration: 0.22), value: isPresented)
+    }
+
+    private var collapsedSearchBar: some View {
+        let content = Self.collapsedBarContent(text: text, prompt: prompt)
+        return HStack(spacing: 18) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundColor(.white.opacity(0.7))
+
+            Text(content.displayText)
+                .font(.system(size: 30, weight: .regular))
+                .foregroundColor(content.isPlaceholder ? .white.opacity(0.45) : .white)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 34)
+        .frame(height: 72)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(GlassCapsule(focused: false))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(content.displayText)
     }
 }
 

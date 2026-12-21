@@ -4,7 +4,6 @@
 import AVFoundation
 import VideoToolbox
 import Foundation
-import Synchronization
 import Testing
 @testable import AetherEngine
 import AetherLibavcodec
@@ -510,9 +509,16 @@ struct AirPlayTranscodeLoadTests {
         await engine.seek(to: 9)
         try await waitFor { engine.currentTime > 9.5 && engine.currentTime < 13 }
         engine.pause()
-        let pausedAt = engine.currentTime
-        let moved = try await waitFor(upTo: .milliseconds(600)) { abs(engine.currentTime - pausedAt) >= 0.2 }
-        #expect(!moved, "a paused session kept moving: \(engine.currentTime) from \(pausedAt)")
+        #expect(engine.state == .paused)
+        // Read off the player, not `currentTime`: that publishes from a 100 ms observer that hops onto
+        // the main actor, and under a loaded full run the main actor went quiet for over 300 ms, so a
+        // stale 9.52 looked settled and the real 10.08 arrived after it.
+        let player = try #require(engine.currentAVPlayer)
+        try await waitFor { player.rate == 0 }
+        let pausedAt = player.currentTime().seconds
+        try await Task.sleep(for: .milliseconds(600))
+        let now = player.currentTime().seconds
+        #expect(abs(now - pausedAt) < 0.2, "a paused session kept moving: \(now) from \(pausedAt)")
 
         // Back before the start of the forward window.
         await engine.seek(to: 2)
@@ -539,6 +545,10 @@ struct AirPlayTranscodeLoadTests {
         engine.play()
         try await waitFor { engine.currentTime > 0.5 }
 
+        #if os(macOS)
+        // On the Mac the route is the player's own flag (AE#1223), which only a picker sets.
+        engine.playerExternalOverrideForTesting = true
+        #endif
         engine.handleExternalPlaybackChange(active: true)
         #expect(engine.airPlayActive)
         #expect(engine.airPlayTranscodeWatchdog != nil,

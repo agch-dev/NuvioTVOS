@@ -17,6 +17,7 @@ enum AppFocusOutline {
 }
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
+    case whatsNew = "What's New"
     case account = "Account & Profiles"
     case appearance = "Appearance"
     case layout = "Layout & Discovery"
@@ -31,6 +32,8 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     /// Localized category title. `rawValue` stays English for stable identity.
     var title: String {
         switch self {
+        case .whatsNew:
+            return L10n.string("tvos_settings_whats_new", fallback: "What's New")
         case .account:
             return L10n.string("settings_account", fallback: "Account")
         case .appearance:
@@ -52,6 +55,11 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .whatsNew:
+            return L10n.string(
+                "tvos_settings_whats_new_subtitle",
+                fallback: "Explore new features and turn on the ones you want"
+            )
         case .account:
             return L10n.string(
                 "settings_account_subtitle",
@@ -97,6 +105,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var iconName: String {
         switch self {
+        case .whatsNew: return "sparkles"
         case .account: return "person.crop.circle"
         case .appearance: return "paintpalette"
         case .layout: return "rectangle.grid.2x2"
@@ -112,12 +121,13 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 /// The desktop app's Settings groups. Settings shows these instead of the
 /// flat category list while the Nuvio sidebar is on.
 enum SettingsPageGroup: String, CaseIterable, Identifiable {
-    case you, look, media, services, system
+    case whatsNew, you, look, media, services, system
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .whatsNew: return L10n.string("tvos_settings_whats_new", fallback: "What's New")
         case .you: return L10n.string("tvos_settings_group_you", fallback: "You")
         case .look: return L10n.string("tvos_settings_group_look", fallback: "Look")
         case .media: return L10n.string("tvos_settings_group_media", fallback: "Media")
@@ -128,6 +138,7 @@ enum SettingsPageGroup: String, CaseIterable, Identifiable {
 
     var iconName: String {
         switch self {
+        case .whatsNew: return "sparkles"
         case .you: return "person.fill"
         case .look: return "paintpalette.fill"
         case .media: return "play.fill"
@@ -138,6 +149,7 @@ enum SettingsPageGroup: String, CaseIterable, Identifiable {
 
     var categories: [SettingsCategory] {
         switch self {
+        case .whatsNew: return [.whatsNew]
         case .you: return [.account]
         case .look: return [.appearance, .layout]
         case .media: return [.playback, .subtitles]
@@ -229,9 +241,13 @@ enum SettingsKey {
     /// `"Classic"` (system-keyboard search bar over a full-width poster grid).
     static let searchStyle = "nuvio.tv.settings.layout.searchStyle"
     static let preferAddonArtworkInSearch = "nuvio.tv.settings.search.preferAddonArtwork"
+    /// Off leaves the add-on catalog rows out of Home. Home's own rows, the media server
+    /// rows and collections stay, and add-ons keep serving Search, Details and streams.
+    static let homeAddonCatalogsVisible = "nuvio.tv.settings.layout.homeAddonCatalogsVisible"
     static let continueWatchingVisible = "nuvio.tv.settings.layout.continueWatchingVisible"
     static let continueWatchingLandscape = "nuvio.tv.settings.layout.continueWatchingLandscape"
     static let continueWatchingSort = "nuvio.tv.settings.layout.continueWatchingSort"
+    static let continueWatchingSelectAction = "nuvio.tv.settings.layout.continueWatchingSelectAction"
     static let upNextFromFurthestEpisode = "nuvio.tv.settings.layout.upNextFromFurthestEpisode"
     static let showUnairedNextUp = "nuvio.tv.settings.layout.showUnairedNextUp"
     static let continueWatchingEpisodeRatings = "nuvio.tv.settings.layout.continueWatchingEpisodeRatings"
@@ -246,6 +262,12 @@ enum SettingsKey {
     static let surpriseMeContent = "nuvio.tv.settings.integrations.surpriseMeContent"
     static let surpriseMeAIProvider = "nuvio.tv.settings.integrations.surpriseMeAIProvider"
     static let surpriseMeAIModel = "nuvio.tv.settings.integrations.surpriseMeAIModel"
+    /// Settings → Integrations → Settings Assistant (its key is Surprise Me's for the provider).
+    static let settingsAssistantProvider = "nuvio.tv.settings.integrations.settingsAssistantProvider"
+    static let settingsAssistantModel = "nuvio.tv.settings.integrations.settingsAssistantModel"
+    /// Settings → Integrations → Settings Assistant → Guides in Search. For the whole Apple TV
+    /// (`UserDefaults.standard`), not per profile.
+    static let settingsGuidesInSearch = "nuvio.tv.settings.integrations.settingsGuidesInSearch"
     static let aiCatalogMovies = "nuvio.tv.settings.integrations.aiCatalogMovies"
     static let aiCatalogSeries = "nuvio.tv.settings.integrations.aiCatalogSeries"
     static let aiCatalogAnimeMovies = "nuvio.tv.settings.integrations.aiCatalogAnimeMovies"
@@ -338,6 +360,8 @@ enum SettingsKey {
     static let debridProvider = "nuvio.tv.settings.integrations.debridProvider"
     static let debridApiKey = "nuvio.tv.settings.integrations.debridApiKey"
     static let debridEnabled = "nuvio.tv.settings.integrations.debridEnabled"
+    static let debridNameTemplate = "nuvio.tv.settings.integrations.debridNameTemplate"
+    static let debridDescriptionTemplate = "nuvio.tv.settings.integrations.debridDescriptionTemplate"
     static let p2pEnabled = "nuvio.tv.settings.integrations.p2pEnabled"
     /// Settings → Appearance → Sidebar → Live TV.
     static let nativeIPTVEnabled = "nuvio.tv.settings.integrations.nativeIPTVEnabled"
@@ -379,6 +403,7 @@ enum SettingsKey {
     static let plexServers = "nuvio.tv.settings.integrations.plexServers"
     static let plexAccountName = "nuvio.tv.settings.integrations.plexAccountName"
     static let plexLocalRowEnabled = "nuvio.tv.settings.integrations.plexLocalRowEnabled"
+    static let plexHomeCollections = "nuvio.tv.settings.integrations.plexHomeCollections"
 
     static let trueHDSpatialAudio = "nuvio.tv.settings.playback.trueHDSpatialAudio"
     static let trueHDSpatialAudioLayout = "nuvio.tv.settings.playback.trueHDSpatialAudioLayout"
@@ -391,8 +416,12 @@ enum SettingsKey {
     static let preferHDR10Plus = "nuvio.tv.settings.playback.preferHDR10Plus"
     static let lowResUpscaling = "nuvio.tv.settings.playback.lowResUpscaling"
     static let upscaleScaler = "nuvio.tv.settings.playback.upscaleScaler"
+    static let upscaleLanczosMode = "nuvio.tv.settings.playback.upscaleLanczosMode"
     static let hdr10ToneMapTargetPeakNits = "nuvio.tv.settings.playback.hdr10ToneMapTargetPeakNits"
+    static let progressiveDeinterlacing = "nuvio.tv.settings.playback.progressiveDeinterlacing"
     static let losslessAudioBridge = "nuvio.tv.settings.playback.losslessAudioBridge"
+    static let hdmiBitstreamPassthrough = "nuvio.tv.settings.playback.hdmiBitstreamPassthrough"
+    static let hdmiBitstreamDTSHDHighBitRate = "nuvio.tv.settings.playback.hdmiBitstreamDTSHDHighBitRate"
     static let preserveSubwooferBassInStereo = "nuvio.tv.settings.playback.preserveSubwooferBassInStereo"
     static let loudnessNormalizer = "nuvio.tv.settings.playback.loudnessNormalizer"
     static let loudnessTargetPreset = "nuvio.tv.settings.playback.loudnessTargetPreset"
@@ -434,6 +463,7 @@ enum SettingsKey {
     static let streamListHideTitle = "nuvio.tv.settings.playback.streamListHideTitle"
     static let streamListHideDescription = "nuvio.tv.settings.playback.streamListHideDescription"
     static let streamListSymbolIcons = "nuvio.tv.settings.playback.streamListSymbolIcons"
+    static let streamListFilterCounts = "nuvio.tv.settings.playback.streamListFilterCounts"
     static let streamListTitleSize = "nuvio.tv.settings.playback.streamListTitleSize"
     static let streamListTitleWeight = "nuvio.tv.settings.playback.streamListTitleWeight"
     static let streamListDetailSize = "nuvio.tv.settings.playback.streamListDetailSize"
@@ -444,6 +474,7 @@ enum SettingsKey {
     static let streamListHeight = "nuvio.tv.settings.playback.streamListHeight"
     static let autoPlayNext = "nuvio.tv.settings.playback.autoPlayNext"
     static let autoPlayNextCountdown = "nuvio.tv.settings.playback.autoPlayNextCountdown"
+    static let stillWatchingPromptEnabled = "nuvio.tv.settings.playback.stillWatchingPromptEnabled"
     static let autoSkipIntro = "nuvio.tv.settings.playback.autoSkipIntro"
     static let autoSkipRecap = "nuvio.tv.settings.playback.autoSkipRecap"
     static let autoSkipOutro = "nuvio.tv.settings.playback.autoSkipOutro"
@@ -473,6 +504,7 @@ enum SettingsKey {
     static let subtitleSize = "nuvio.tv.settings.playback.subtitleSize"
     static let frameRateMatching = "nuvio.tv.settings.playback.frameRateMatching"
     static let networkCache = "nuvio.tv.settings.playback.networkCache"
+    static let fastVODStart = "nuvio.tv.settings.playback.fastVODStart"
     static let hybridDiskCacheEnabled = "nuvio.tv.settings.playback.hybridDiskCacheEnabled"
     static let hybridDiskCacheLimitGB = "nuvio.tv.settings.playback.hybridDiskCacheLimitGB"
     static let playbackTrackSelections = "nuvio.tv.settings.playback.trackSelections"
@@ -485,8 +517,10 @@ enum SettingsKey {
     static let playerShowSubtitles = "nuvio.tv.settings.playback.showSubtitles"
     static let playerShowAudio = "nuvio.tv.settings.playback.showAudio"
     static let playerShowSpeed = "nuvio.tv.settings.playback.showSpeed"
+    static let playerShowEngineSwitch = "nuvio.tv.settings.playback.showEngineSwitch"
     static let playerShowCurrentTime = "nuvio.tv.settings.playback.showCurrentTime"
     static let playerShowFinishTime = "nuvio.tv.settings.playback.showFinishTime"
+    static let playerShowParentalGuide = "nuvio.tv.settings.playback.showParentalGuide"
     static let shuffleAllSeries = "nuvio.tv.settings.playback.shuffleAllSeries"
     /// JSON `[String]` of player transport button ids in preferred order.
     static let playerButtonOrder = "nuvio.tv.settings.playback.playerButtonOrder"
@@ -509,14 +543,25 @@ enum SettingsKey {
     static let timelineSnapEnabled = "nuvio.tv.settings.playback.timelineSnapEnabled"
     /// AutoSubSync: line add-on subtitles up with the video's embedded subtitles (off by default).
     static let subtitleAutoSync = "nuvio.tv.settings.playback.subtitleAutoSync"
+    /// Automatically fall back to Sync by Audio when AutoSubSync can't find a reference or match.
+    static let subtitleAutoSyncAudioFallback = "nuvio.tv.settings.playback.subtitleAutoSyncAudioFallback"
     /// Corrections up to this many milliseconds keep the subtitle's own timing.
     static let subtitleAutoSyncToleranceMs = "nuvio.tv.settings.playback.subtitleAutoSyncToleranceMs"
+    /// On-device English speech-to-text subtitles when English audio has no English dialogue track.
+    static let generatedSubtitlesFallback = "nuvio.tv.settings.playback.generatedSubtitlesFallback"
+    /// Selected on-device speech recognition model quality ("standard" = 110M, "highAccuracy" = Ultra 0.6B).
+    static let generatedSubtitlesModelQuality = "nuvio.tv.settings.playback.generatedSubtitlesModelQuality"
+    /// Where the secondary subtitle track renders during dual-subtitle playback.
+    static let secondarySubtitlePosition = "nuvio.tv.settings.playback.secondarySubtitlePosition"
     static let showLoadingStatus = "nuvio.tv.settings.playback.showLoadingStatus"
     static let audioDelayPersistEnabled = "nuvio.tv.settings.playback.audioDelayPersistEnabled"
     static let persistentAudioDelayMs = "nuvio.tv.settings.playback.persistentAudioDelayMs"
+    static let audioDelayPerDeviceEnabled = "nuvio.tv.settings.playback.audioDelayPerDeviceEnabled"
+    static let audioDelayPerDeviceMap = "nuvio.tv.settings.playback.audioDelayPerDeviceMap"
     static let sceneFeatureEnabled = "nuvio.tv.settings.playback.sceneFeatureEnabled"
 
     static let fastNavigation = "nuvio.tv.settings.advanced.fastNavigation"
+    static let essentialModeEnabled = "nuvio.tv.settings.appearance.essentialModeEnabled"
     static let smoothFocus = "nuvio.tv.settings.advanced.smoothFocus"
     static let playbackDiagnostics = "nuvio.tv.settings.advanced.playbackDiagnostics"
     static let playbackDebug = "nuvio.tv.settings.advanced.playbackDebug"
@@ -541,7 +586,8 @@ enum SettingsKey {
         // How Back leaves the app belongs to this Apple TV. The other apps
         // have no such setting.
         doubleBackToExit,
-        aniListClientID, malClientID
+        aniListClientID, malClientID,
+        generatedSubtitlesModelQuality
     ])
 
     /// Synced through the dedicated `addons` table and `sync_push_addons` RPC,
@@ -560,8 +606,9 @@ enum SettingsKey {
         theme, bodyColor, font, language, amoled, amoledSurfaces, reduceMotion,
         homeLayout, sidebarClockFormat, gridRows, gridItemsPerRow, catalogAutoRefreshInterval, homeCatalogShowType, followAddonCatalogOrder, heroEnabled, heroCatalogs, fullscreenHeroBackdrop, homeHeroRatingSource, homeHeroRatingsEnabled, posterLabels, continueWatchingLabels, catalogAddonNames, landscapePosters, customPosterURLPattern, customPosterEnabledScreens, discoverLocation,
         searchStyle, preferAddonArtworkInSearch,
-        continueWatchingVisible, continueWatchingLandscape, continueWatchingSort, upNextFromFurthestEpisode, showUnairedNextUp, continueWatchingEpisodeRatings, continueWatchingBlurNextUp,
-        showCalendarTab, showSurpriseMeTab, surpriseMeUseTMDB, surpriseMeUseTrackers, surpriseMeContent, surpriseMeAIProvider, surpriseMeAIModel, aiCatalogMovies, aiCatalogSeries, aiCatalogAnimeMovies, aiCatalogAnimeSeries, showWatchPartyTab, useTopNavigation, homeCalendarToday, calendarFilter, calendarHideSpoilers, calendarCheckAvailability, calendarTvmazeTimes, calendarAniList, calendarAniListPlanning,
+        homeAddonCatalogsVisible,
+        continueWatchingVisible, continueWatchingLandscape, continueWatchingSort, continueWatchingSelectAction, upNextFromFurthestEpisode, showUnairedNextUp, continueWatchingEpisodeRatings, continueWatchingBlurNextUp,
+        showCalendarTab, showSurpriseMeTab, surpriseMeUseTMDB, surpriseMeUseTrackers, surpriseMeContent, surpriseMeAIProvider, surpriseMeAIModel, settingsAssistantProvider, settingsAssistantModel, aiCatalogMovies, aiCatalogSeries, aiCatalogAnimeMovies, aiCatalogAnimeSeries, showWatchPartyTab, useTopNavigation, homeCalendarToday, calendarFilter, calendarHideSpoilers, calendarCheckAvailability, calendarTvmazeTimes, calendarAniList, calendarAniListPlanning,
         cardCornerRadius, cardSize, liquidGlassCards,
         hideUnreleased, showFullDates, detailsActionsBelowInfo, detailsFocusedButtonTitle, detailsShowPoster, detailsShowParentalGuide,
         detailsSectionOrder, detailsSectionDisabled,
@@ -599,24 +646,26 @@ enum SettingsKey {
         cinemetaDisabled, deletedLocalAddons,
         smbServers, smbLibraryIndex, smbLocalRowEnabled,
         jellyfinServers, jellyfinLibraryIndex, jellyfinLocalRowEnabled,
-        plexServers, plexAccountName, plexLocalRowEnabled,
-        playerEngine, trueHDSpatialAudio, trueHDSpatialAudioLayout, preferDualLayerDolbyVision, dualLayerRoute, foldsDolbyVisionFEL, profile7HDR10BaseLayer, dolbyVisionOnHDR10Mode, softwarePathHardwareDecode, preferHDR10Plus, lowResUpscaling, upscaleScaler, hdr10ToneMapTargetPeakNits, losslessAudioBridge, preserveSubwooferBassInStereo, loudnessNormalizer, loudnessTargetPreset, binauralAudio, trickplayServer, externalPlayer, smartStreamSelection, reuseLastLink, reuseLastLinkCacheHours, rememberLastSourceFocus, smartStreamUseTopResult, smartStreamQuality, smartSubtitleMatching,
+        plexServers, plexAccountName, plexLocalRowEnabled, plexHomeCollections,
+        playerEngine, trueHDSpatialAudio, trueHDSpatialAudioLayout, preferDualLayerDolbyVision, dualLayerRoute, foldsDolbyVisionFEL, profile7HDR10BaseLayer, dolbyVisionOnHDR10Mode, softwarePathHardwareDecode, preferHDR10Plus, lowResUpscaling, upscaleScaler, upscaleLanczosMode, hdr10ToneMapTargetPeakNits, progressiveDeinterlacing, losslessAudioBridge, hdmiBitstreamPassthrough, hdmiBitstreamDTSHDHighBitRate, preserveSubwooferBassInStereo, loudnessNormalizer, loudnessTargetPreset, binauralAudio, trickplayServer, externalPlayer, smartStreamSelection, reuseLastLink, reuseLastLinkCacheHours, rememberLastSourceFocus, smartStreamUseTopResult, smartStreamQuality, smartSubtitleMatching,
         backgroundStreamPreFetch,
         cachedOnlyStreams, preferHardwareDecodedStreams, preferAV1Sources, preserveAddonStreamOrder, streamSortOption, streamBadgeRules, showFileSizeBadges, showAddonLogo, streamNuvioBadges, streamBadgePlacement,
         streamListTextScale, streamListCardSize, streamListWidth, streamListNameLines, streamListDescriptionLines, streamListEpisodeHeader, streamListExpandFocused, streamListHideFileSize,
-        streamListHideAddonName, streamListHideTitle, streamListHideDescription, streamListSymbolIcons,
+        streamListHideAddonName, streamListHideTitle, streamListHideDescription, streamListSymbolIcons, streamListFilterCounts,
         streamListTitleSize, streamListTitleWeight, streamListDetailSize, streamListBadgeSize, streamListBadgeSpacing, streamListLogoSize, streamListSpacing, streamListHeight,
-        autoPlayNext, autoPlayNextCountdown, autoSkipIntro, autoSkipRecap, autoSkipOutro, autoSkipMovieCredits, streamAutoPlayPreferBingeGroup, streamAutoPlayReuseBingeGroup, postPlayRecommendationsEnabled, trailersEnabled, backgroundTrailersEnabled, trailerPreviewSound, trailerSound, trailerDelay, trailerSource, trailerLanguage,
+        autoPlayNext, autoPlayNextCountdown, stillWatchingPromptEnabled, autoSkipIntro, autoSkipRecap, autoSkipOutro, autoSkipMovieCredits, streamAutoPlayPreferBingeGroup, streamAutoPlayReuseBingeGroup, postPlayRecommendationsEnabled, trailersEnabled, backgroundTrailersEnabled, trailerPreviewSound, trailerSound, trailerDelay, trailerSource, trailerLanguage,
         focusedPosterBackdropEnabled, focusedPosterBackdropDelay, audioLanguage, secondaryAudioLanguage, prioritizeSecondaryAudioLanguage,
         subtitleLanguages, subtitleLanguage, subtitleLanguageSecondary, subtitleLanguageTertiary,
-        forcedSubtitles, preferExternalSubtitles, preferredSubtitleFormat, subtitleSize, frameRateMatching, networkCache, hybridDiskCacheEnabled, hybridDiskCacheLimitGB, playbackTrackSelections, showAudioLanguages,
+        forcedSubtitles, preferExternalSubtitles, preferredSubtitleFormat, subtitleSize, frameRateMatching, networkCache, fastVODStart, hybridDiskCacheEnabled, hybridDiskCacheLimitGB, playbackTrackSelections, showAudioLanguages,
         externalPlayerForwardSubtitles, assOverrideMode,
-        playerShowPiP, playerShowEpisodes, playerShowSources, playerShowSubtitles, playerShowAudio, playerShowSpeed, playerShowCurrentTime, playerShowFinishTime, shuffleAllSeries, playerButtonOrder, seekPreviewEnabled, seekPreviewBeyondBuffer, seekrApiKey, seekrEnabled, showLoadingStatus,
+        playerShowPiP, playerShowEpisodes, playerShowSources, playerShowSubtitles, playerShowAudio, playerShowSpeed, playerShowEngineSwitch, playerShowCurrentTime, playerShowFinishTime, playerShowParentalGuide, shuffleAllSeries, playerButtonOrder, seekPreviewEnabled, seekPreviewBeyondBuffer, seekrApiKey, seekrEnabled, showLoadingStatus,
         timelineOpeningColor, timelineEndingColor, timelineSegmentsEnabled, timelineSnapEnabled,
-        subtitleAutoSync, subtitleAutoSyncToleranceMs,
-        audioDelayPersistEnabled, persistentAudioDelayMs,
+        subtitleAutoSync, subtitleAutoSyncAudioFallback, subtitleAutoSyncToleranceMs,
+        generatedSubtitlesFallback, generatedSubtitlesModelQuality, secondarySubtitlePosition,
+        audioDelayPersistEnabled, persistentAudioDelayMs, audioDelayPerDeviceEnabled, audioDelayPerDeviceMap,
         sceneFeatureEnabled, sceneTabOrder, sceneTabDisabled,
         fastNavigation, smoothFocus, playbackDiagnostics, playbackDebug, focusHighlighter,
+        essentialModeEnabled, debridNameTemplate, debridDescriptionTemplate,
         iCloudSyncEnabled, iCloudLastSyncDate
     ] + SubtitleStyleKey.all
 }
@@ -1207,14 +1256,21 @@ enum SubtitleLanguagePreferences {
         "Chinese", "Croatian", "Czech", "Danish", "Dutch", "Finnish", "French",
         "German", "Greek", "Hebrew", "Hindi", "Hungarian", "Indonesian",
         "Italian", "Japanese", "Korean", "Lithuanian", "Norwegian", "Polish",
-        "Portuguese", "Romanian", "Russian", "Serbian", "Slovak", "Slovenian",
-        "Spanish", "Swedish", "Tamil", "Thai", "Turkish", "Ukrainian",
-        "Vietnamese"
+        "Portuguese (Brazil)", "Portuguese (Portugal)", "Romanian", "Russian",
+        "Serbian", "Slovak", "Slovenian", "Spanish", "Swedish", "Tamil", "Thai",
+        "Turkish", "Ukrainian", "Vietnamese"
     ]
+    static let legacyLanguageNames = ["Portuguese"]
     static let settingsOptions = ["System"] + supportedLanguages
     static let audioSettingsOptions = ["System", "Original"] + supportedLanguages
     static let secondaryAudioDefaultOption = "Preferred Audio"
     static let secondaryAudioSettingsOptions = [secondaryAudioDefaultOption] + supportedLanguages
+
+    static func isKnownLanguageName(_ value: String) -> Bool {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return supportedLanguages.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame })
+            || legacyLanguageNames.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame })
+    }
 
     private static let languageCodes: [String: [String]] = [
         "Albanian": ["alb", "sqi", "sq"],
@@ -1243,6 +1299,8 @@ enum SubtitleLanguagePreferences {
         "Norwegian": ["nor", "nb", "no"],
         "Polish": ["pol", "pl"],
         "Portuguese": ["por", "pt", "pob", "pb"],
+        "Portuguese (Brazil)": ["pt-br", "pt_br", "pob", "pb", "por", "pt"],
+        "Portuguese (Portugal)": ["pt-pt", "pt_pt", "por", "pt"],
         "Romanian": ["rum", "ron", "ro"],
         "Russian": ["rus", "ru"],
         "Serbian": ["srp", "sr"],
@@ -1257,6 +1315,52 @@ enum SubtitleLanguagePreferences {
         "Vietnamese": ["vie", "vi"]
     ]
 
+    /// Localized display label for a stored language preference option (`"System"`, `"Original"`,
+    /// `"Preferred Audio"`, or a canonical English language name like `"French"` or `"Portuguese (Brazil)"`).
+    /// Canonical English values remain stored in `UserDefaults` so sync and track matching stay stable.
+    static func localizedOptionName(_ option: String) -> String {
+        let trimmed = option.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return option }
+        if trimmed.caseInsensitiveCompare("System") == .orderedSame {
+            return L10n.string("tvos_settings_system", fallback: "System")
+        }
+        if trimmed.caseInsensitiveCompare("Original") == .orderedSame {
+            return L10n.string("tvos_settings_audio_original", fallback: "Original")
+        }
+        if trimmed.caseInsensitiveCompare(secondaryAudioDefaultOption) == .orderedSame {
+            return L10n.string("tvos_playback_preferred_audio", fallback: "Preferred Audio")
+        }
+        if trimmed.caseInsensitiveCompare("None") == .orderedSame {
+            return L10n.string("action_none", fallback: "None")
+        }
+        if trimmed.caseInsensitiveCompare("Portuguese (Brazil)") == .orderedSame {
+            if let localized = L10n.activeLocale.localizedString(forIdentifier: "pt-BR"), !localized.isEmpty {
+                return localized.localizedCapitalized
+            }
+            return option
+        }
+        if trimmed.caseInsensitiveCompare("Portuguese (Portugal)") == .orderedSame {
+            if let localized = L10n.activeLocale.localizedString(forIdentifier: "pt-PT"), !localized.isEmpty {
+                return localized.localizedCapitalized
+            }
+            return option
+        }
+        if trimmed.caseInsensitiveCompare("Portuguese") == .orderedSame {
+            if let localized = L10n.activeLocale.localizedString(forLanguageCode: "pt"), !localized.isEmpty {
+                return localized.localizedCapitalized
+            }
+            return option
+        }
+        if let key = supportedLanguages.first(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }),
+           let rawCode = languageCodes[key]?.last {
+            let isoCode = rawCode == "cn" ? "zh" : rawCode
+            if let localized = L10n.activeLocale.localizedString(forLanguageCode: isoCode), !localized.isEmpty {
+                return localized.localizedCapitalized
+            }
+        }
+        return option
+    }
+
     private static let languageAliases: [String: [String]] = [
         "Bengali": ["bangla"],
         "Chinese": ["chinese", "mandarin", "cantonese"],
@@ -1264,6 +1368,8 @@ enum SubtitleLanguagePreferences {
         "Greek": ["greek", "ellinika"],
         "Norwegian": ["norwegian", "norsk", "bokmal", "bokmaal"],
         "Portuguese": ["portuguese", "portugues", "português", "brazilian", "brasil"],
+        "Portuguese (Brazil)": ["portuguese", "portugues", "português", "brazilian", "brasil", "brazil", "brasileiro", "brasileira", "dublado", "pt-br", "ptbr"],
+        "Portuguese (Portugal)": ["portuguese", "portugues", "português", "portugal", "european", "europeu", "pt-pt", "ptpt"],
         "Russian": ["russian", "russkiy", "русский"],
         "Spanish": ["spanish", "espanol", "español", "castellano"],
         "Turkish": ["turkish", "turkce", "türkçe"]
@@ -1339,19 +1445,122 @@ enum SubtitleLanguagePreferences {
         (defaults.object(forKey: SettingsKey.smartSubtitleMatching) as? Bool) ?? true
     }
 
-    static func matches(_ languageText: String?, target: String) -> Bool {
-        guard let languageText else { return false }
+    private enum PortugueseVariant {
+        case brazil
+        case portugal
+    }
+
+    private static let brazilWordTokens: Set<String> = [
+        "ptbr", "pob", "pb", "brazil", "brazilian", "brasil", "brasileiro", "brasileira",
+        "bresil", "brasiliansk", "brasileño", "dublado", "pt-br", "pt_br"
+    ]
+    private static let portugalWordTokens: Set<String> = [
+        "ptpt", "eup", "pt-pt", "pt_pt", "portugal", "portugais-pt", "europeu", "europeia",
+        "iberico", "iberian"
+    ]
+
+    private static func portugueseVariant(in rawText: String, normalizedText: String, wordTokens: [String]) -> PortugueseVariant? {
+        if rawText.contains("🇧🇷") { return .brazil }
+        if rawText.contains("🇵🇹") { return .portugal }
+
+        let tokenSet = Set(wordTokens)
+        if !tokenSet.isDisjoint(with: brazilWordTokens) { return .brazil }
+        if !tokenSet.isDisjoint(with: portugalWordTokens) { return .portugal }
+
+        // Check compound codes preserved before punctuation splitting (e.g. pt-br, pt_pt)
+        let compact = normalizedText.replacingOccurrences(of: "_", with: "-")
+        if compact.range(of: #"(?<![a-z0-9])pt-br(?![a-z0-9])"#, options: .regularExpression) != nil {
+            return .brazil
+        }
+        if compact.range(of: #"(?<![a-z0-9])pt-pt(?![a-z0-9])"#, options: .regularExpression) != nil {
+            return .portugal
+        }
+
+        // Check separated pairs like "pt (BR)", "PT BR", "Portuguese (BR)", "Portuguese (PT)", "European Portuguese"
+        let hasPortugueseToken = !tokenSet.isDisjoint(with: ["pt", "por", "portuguese", "portugues", "portugais", "portugiesisch"])
+        if hasPortugueseToken {
+            if tokenSet.contains("br") { return .brazil }
+            if wordTokens.filter({ $0 == "pt" }).count >= 2 || tokenSet.contains("eu") || tokenSet.contains("european") || tokenSet.contains("europeenne") {
+                return .portugal
+            }
+        }
+        return nil
+    }
+
+    /// Specificity rank when matching `languageText` against `target`.
+    /// - `0`: Exact match (including exact Brazilian vs European Portuguese variant).
+    /// - `1`: Generic Portuguese fallback when a variant was requested and the candidate has no conflicting region.
+    /// - `nil`: Not a match (or an explicit opposite Portuguese variant).
+    static func matchRank(_ languageText: String?, target: String) -> Int? {
+        guard let languageText else { return nil }
         let text = normalized(languageText)
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tokens = Set(trimmed.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
-        let codes = exactCodes(for: target)
-        if codes.contains(trimmed) { return true }
-        if let primaryCode = trimmed.components(separatedBy: CharacterSet(charactersIn: "-_")).first,
-           codes.contains(primaryCode) { return true }
-        if !tokens.isDisjoint(with: codes) { return true }
-        return aliases(for: target).contains { alias in
-            text.contains(normalized(alias))
+        guard !trimmed.isEmpty else { return nil }
+        let wordList = trimmed.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let tokens = Set(wordList)
+
+        let canonicalTarget = supportedLanguages.first { $0.caseInsensitiveCompare(target) == .orderedSame }
+            ?? legacyLanguageNames.first { $0.caseInsensitiveCompare(target) == .orderedSame }
+            ?? target
+
+        if canonicalTarget == "Portuguese (Brazil)" || canonicalTarget == "Portuguese (Portugal)" {
+            let detectedVariant = portugueseVariant(in: languageText, normalizedText: text, wordTokens: wordList)
+            if canonicalTarget == "Portuguese (Brazil)" {
+                if detectedVariant == .brazil { return 0 }
+                if detectedVariant == .portugal { return nil }
+            } else {
+                if detectedVariant == .portugal { return 0 }
+                if detectedVariant == .brazil { return nil }
+            }
+
+            let genericCodes: Set<String> = ["por", "pt"]
+            if genericCodes.contains(trimmed) { return 1 }
+            if let primary = trimmed.components(separatedBy: CharacterSet(charactersIn: "-_")).first,
+               genericCodes.contains(primary) { return 1 }
+            if !tokens.isDisjoint(with: genericCodes) { return 1 }
+            let genericAliases = ["portuguese", "portugues", "portugais", "portugiesisch"]
+            if genericAliases.contains(where: { text.contains($0) }) { return 1 }
+            return nil
         }
+
+        let codes = exactCodes(for: canonicalTarget)
+        if codes.contains(trimmed) { return 0 }
+        if let primaryCode = trimmed.components(separatedBy: CharacterSet(charactersIn: "-_")).first,
+           codes.contains(primaryCode) { return 0 }
+        if !tokens.isDisjoint(with: codes) { return 0 }
+        if aliases(for: canonicalTarget).contains(where: { alias in
+            text.contains(normalized(alias))
+        }) {
+            return 0
+        }
+        return nil
+    }
+
+    static func matches(_ languageText: String?, target: String) -> Bool {
+        matchRank(languageText, target: target) != nil
+    }
+
+    /// Evaluates multiple track/subtitle metadata fields (`language`, `languageName`, `name`/`label`) together.
+    /// Rejects tracks where another field explicitly names the opposite Portuguese region (e.g. `language="por"`
+    /// paired with `name="Portuguese (Portugal)"` when `target="Portuguese (Brazil)"`), and returns the best
+    /// (`min`) rank among matching fields (`0` exact region before `1` generic fallback).
+    static func trackMatchRank(_ fields: [String?], target: String) -> Int? {
+        let nonEmpty = fields.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !nonEmpty.isEmpty else { return nil }
+
+        let canonicalTarget = supportedLanguages.first { $0.caseInsensitiveCompare(target) == .orderedSame }
+            ?? legacyLanguageNames.first { $0.caseInsensitiveCompare(target) == .orderedSame }
+            ?? target
+
+        if canonicalTarget == "Portuguese (Brazil)" || canonicalTarget == "Portuguese (Portugal)" {
+            let oppositeTarget = canonicalTarget == "Portuguese (Brazil)"
+                ? "Portuguese (Portugal)"
+                : "Portuguese (Brazil)"
+            if nonEmpty.contains(where: { matchRank($0, target: oppositeTarget) == 0 }) {
+                return nil
+            }
+        }
+        return nonEmpty.compactMap { matchRank($0, target: canonicalTarget) }.min()
     }
 
     static func exactCodes(for language: String) -> [String] {
@@ -1362,12 +1571,43 @@ enum SubtitleLanguagePreferences {
         [normalized(language)] + (languageAliases[language] ?? [])
     }
 
+    /// Resolves the best canonical track language from multiple metadata candidates (code, languageName, title).
+    /// Prefers exact regional matches (`matchRank == 0`) before generic Portuguese (`"Portuguese"`).
+    static func detectedTrackLanguage(from candidates: [String]) -> String? {
+        let cleaned = candidates
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.lowercased() != "und" }
+        guard !cleaned.isEmpty else { return nil }
+
+        // First look for an exact match (rank 0) across any candidate.
+        for candidate in cleaned {
+            if let exact = supportedLanguages.first(where: { matchRank(candidate, target: $0) == 0 }) {
+                return exact
+            }
+        }
+        // Combined signal across all candidates handles e.g. language="por" + name="Portuguese (Portugal)".
+        let combined = cleaned.joined(separator: " ")
+        for lang in ["Portuguese (Brazil)", "Portuguese (Portugal)"] {
+            if matchRank(combined, target: lang) == 0 {
+                return lang
+            }
+        }
+        // Generic Portuguese without regional indicator.
+        if cleaned.contains(where: { matchRank($0, target: "Portuguese") != nil }) {
+            return "Portuguese"
+        }
+        return nil
+    }
+
     static func humanLanguageName(from codeOrName: String) -> String {
         let trimmed = codeOrName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
 
-        if let match = supportedLanguages.first(where: { matches(trimmed, target: $0) }) {
-            return match
+        if let exact = supportedLanguages.first(where: { matchRank(trimmed, target: $0) == 0 }) {
+            return exact
+        }
+        if matchRank(trimmed, target: "Portuguese") != nil {
+            return "Portuguese"
         }
 
         let lower = trimmed.lowercased()
@@ -1399,7 +1639,15 @@ enum SubtitleLanguagePreferences {
         for language in languages {
             let trimmed = language.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, !isDisabled(trimmed) else { continue }
-            for candidate in [trimmed] + exactCodes(for: trimmed) {
+            let candidates: [String]
+            if trimmed.caseInsensitiveCompare("Portuguese (Brazil)") == .orderedSame {
+                candidates = ["pt-BR", "pob", "pb"]
+            } else if trimmed.caseInsensitiveCompare("Portuguese (Portugal)") == .orderedSame {
+                candidates = ["pt-PT"]
+            } else {
+                candidates = [trimmed] + exactCodes(for: trimmed)
+            }
+            for candidate in candidates {
                 if seen.insert(candidate.lowercased()).inserted {
                     tags.append(candidate)
                 }
@@ -1421,7 +1669,9 @@ enum SubtitleLanguagePreferences {
         }
         if preferred.caseInsensitiveCompare("Original") == .orderedSame {
             if let metaLanguage = meta?.language?.trimmingCharacters(in: .whitespacesAndNewlines), !metaLanguage.isEmpty {
-                return supportedLanguages.first { matches(metaLanguage, target: $0) } ?? metaLanguage
+                return supportedLanguages.first { matchRank(metaLanguage, target: $0) == 0 }
+                    ?? legacyLanguageNames.first { matches(metaLanguage, target: $0) }
+                    ?? metaLanguage
             }
             if meta?.isAnime == true {
                 return "Japanese"
@@ -1432,12 +1682,15 @@ enum SubtitleLanguagePreferences {
 
         // App language is stored as a BCP-47 tag (or empty / "System" for device).
         let appLanguage = AppLanguage.fromStored(defaults.string(forKey: SettingsKey.language))
-        if let name = appLanguage.audioLanguageName, supportedLanguages.contains(name) {
+        if let name = appLanguage.audioLanguageName, isKnownLanguageName(name) {
             return name
         }
 
         return Locale.preferredLanguages.lazy.compactMap { identifier in
             let normalizedIdentifier = normalized(identifier)
+            if let exact = supportedLanguages.first(where: { matchRank(normalizedIdentifier, target: $0) == 0 }) {
+                return exact
+            }
             let pieces = normalizedIdentifier.components(separatedBy: CharacterSet(charactersIn: "-_"))
             let code = pieces.first ?? normalizedIdentifier
             return supportedLanguages.first { exactCodes(for: $0).contains(code) }
@@ -1450,7 +1703,8 @@ enum SubtitleLanguagePreferences {
     ) -> String? {
         let configured = defaults.string(forKey: SettingsKey.secondaryAudioLanguage)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? secondaryAudioDefaultOption
-        if let explicit = supportedLanguages.first(where: { $0.caseInsensitiveCompare(configured) == .orderedSame }) {
+        if let explicit = supportedLanguages.first(where: { $0.caseInsensitiveCompare(configured) == .orderedSame })
+            ?? legacyLanguageNames.first(where: { $0.caseInsensitiveCompare(configured) == .orderedSame }) {
             return explicit
         }
         return preferredAudioLanguage(meta: meta, defaults: defaults)
@@ -1935,8 +2189,56 @@ extension EnvironmentValues {
     }
 }
 
+/// The Settings search: whether it is open, its query, where its focus is
+/// going and the result last opened. `TVMainTabView` keeps it, as it keeps the
+/// selected category, because the Settings page can be built again while it
+/// is in use: tvOS 27.2's sidebar tab view does that while the system keyboard
+/// loads for the first time in the app, right after the search opens, and the
+/// Nuvio Icon Sidebar does it each time Settings is shown. Kept in the page,
+/// the search would start over closed.
+struct SettingsSearchState {
+    /// The search, keyboard and results, fills the screen.
+    var isOpen = false
+    var query = ""
+    /// The focus is on its way to the keyboard.
+    var keyboardFocusPending = false
+    /// The result last opened, for the focus when Back returns to the results.
+    var lastResultID: String?
+    /// A setting opened from a guide: Back returns to that guide's chapter.
+    var guideReturn: SettingsGuideReturn?
+
+    /// The search field selected: the search opens and the focus goes to its keyboard.
+    mutating func open() {
+        isOpen = true
+        keyboardFocusPending = true
+        guideReturn = nil
+    }
+
+    /// The search gives way and keeps its query. The keyboard focus is
+    /// dropped here rather than when the search's pane goes, so a page built
+    /// again while the search is open still sends the focus to the keyboard.
+    mutating func close() {
+        isOpen = false
+        keyboardFocusPending = false
+        guideReturn = nil
+    }
+
+    /// A result opened: the search gives way to its page.
+    mutating func openResult(_ id: String) {
+        lastResultID = id
+        close()
+    }
+
+    /// Back from a result's page: the results again, where that result, not
+    /// the keyboard, takes the focus.
+    mutating func returnToResults() {
+        isOpen = true
+    }
+}
+
 struct SettingsView: View {
     @Binding var selectedCategory: SettingsCategory
+    @Binding var search: SettingsSearchState
     let activeProfile: Profile?
     let accountEmail: String?
     let isAuthenticated: Bool
@@ -1952,6 +2254,7 @@ struct SettingsView: View {
 
     init(
         selectedCategory: Binding<SettingsCategory>,
+        search: Binding<SettingsSearchState>,
         activeProfile: Profile? = nil,
         accountEmail: String? = nil,
         isAuthenticated: Bool = false,
@@ -1966,6 +2269,7 @@ struct SettingsView: View {
         onSwitchProfile: (() -> Void)? = nil
     ) {
         self._selectedCategory = selectedCategory
+        self._search = search
         self.activeProfile = activeProfile
         self.accountEmail = accountEmail
         self.isAuthenticated = isAuthenticated
@@ -1986,6 +2290,14 @@ struct SettingsView: View {
     @Environment(\.nuvioRailExitCount) private var nuvioRailExitCount
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
     @AppStorage(SettingsKey.useTopNavigation) private var usesTopNavigation = false
+    @AppStorage(WhatsNewSettings.dismissedVersionKey, store: .standard) private var whatsNewDismissedVersion = ""
+    private var isWhatsNewDismissed: Bool { whatsNewDismissedVersion == WhatsNewSettings.currentVersion }
+    private var visibleCategories: [SettingsCategory] {
+        WhatsNewSettings.visibleCategories(isDismissed: isWhatsNewDismissed)
+    }
+    private var visibleGroups: [SettingsPageGroup] {
+        WhatsNewSettings.visibleGroups(isDismissed: isWhatsNewDismissed)
+    }
     /// A page of the selected group is open in the detail pane. Closed, the
     /// pane lists the group's pages.
     @State private var groupPageOpen = false
@@ -1999,6 +2311,13 @@ struct SettingsView: View {
     /// an earlier timer clear `pageOpening` or hijack focus for a newer one.
     @State private var pageTransitionGeneration: UInt = 0
 
+    /// The result to give the focus back to as the results show again.
+    @State private var refocusedSearchResult: String?
+    @FocusState private var focusedSearchResult: String?
+    /// The search field and its clear button in the categories column.
+    @FocusState private var searchFieldFocus: SettingsSearchFieldFocus?
+    @ObservedObject private var searchNavigator = SettingsSearchNavigator.shared
+
     /// Settings is grouped as on desktop while the Nuvio sidebar is in use.
     private var usesGroups: Bool { useNuvioRail && !usesTopNavigation }
     private var selectedGroup: SettingsPageGroup { .containing(selectedCategory) }
@@ -2008,6 +2327,7 @@ struct SettingsView: View {
     /// that, re-entry stays unlocked so the detail's own focus restoration can
     /// return to the last row instead of being blocked by the lock.
     @State private var detailVisited = false
+    @State private var isSettingsVisible = false
     @AppStorage(SettingsKey.theme) private var theme = SettingsAccent.white.rawValue
     @AppStorage(SettingsKey.amoled) private var amoled = false
     @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
@@ -2036,38 +2356,56 @@ struct SettingsView: View {
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
-                categoryGrid
-                    .focusSection()
-                    .defaultFocusIfAvailable($focusedCategory, selectedCategory)
-                    .onChange(of: focusedCategory) { _, newValue in
-                        // focusedCategory goes nil exactly when focus leaves the
-                        // sidebar for the detail pane — record that so re-entry is
-                        // no longer locked to the first row.
-                        if newValue == nil { detailVisited = true }
-                    }
-                    // The open Nuvio sidebar covers the category list, so tvOS
-                    // sends Right from it straight into the detail pane. Focus
-                    // goes to the selected category instead.
-                    .onChange(of: nuvioRailExitCount) { _, _ in
-                        // Not while a page is opening: that focus is on its
-                        // way to the page.
-                        guard !pageOpening else { return }
-                        DispatchQueue.main.async { focusedCategory = selectedCategory }
-                    }
-                    .onChange(of: selectedCategory) { oldCat, newCat in
-                        TVHomeDebugTrace.log("settings.selectedCategory changed from \(oldCat.rawValue) to \(newCat.rawValue)")
-                        // A newly opened category should lock to its first row again.
-                        detailVisited = false
-                    }
+                // The search takes the whole screen while it is open: tvOS lays
+                // its linear keyboard across the screen's width, as in Search.
+                if !search.isOpen {
+                    categoryGrid
+                        .focusSection()
+                        .defaultFocusIfAvailable($focusedCategory, selectedCategory)
+                        .onChange(of: focusedCategory) { _, newValue in
+                            // focusedCategory goes nil exactly when focus leaves the
+                            // sidebar for the detail pane — record that so re-entry is
+                            // no longer locked to the first row.
+                            if newValue == nil { detailVisited = true }
+                        }
+                        // The open Nuvio sidebar covers the category list, so tvOS
+                        // sends Right from it straight into the detail pane. Focus
+                        // goes to the selected category instead.
+                        .onChange(of: nuvioRailExitCount) { _, _ in
+                            // Not while a page is opening: that focus is on its
+                            // way to the page.
+                            guard !pageOpening else { return }
+                            DispatchQueue.main.async { focusedCategory = selectedCategory }
+                        }
+                        .onChange(of: selectedCategory) { oldCat, newCat in
+                            TVHomeDebugTrace.log("settings.selectedCategory changed from \(oldCat.rawValue) to \(newCat.rawValue)")
+                            // A newly opened category should lock to its first row again.
+                            detailVisited = false
+                        }
+                        // After a search result, Back goes to the results from here too: the
+                        // focus can be in this column when the jump didn't reach its row.
+                        .onExitCommand(perform: backReturnsToResults ? { returnToSearchResults() } : nil)
+                }
 
                 Group {
-                    if usesGroups && !groupPageOpen {
+                    if search.isOpen {
+                        SettingsSearchPane(
+                            query: $search.query,
+                            accentColor: accentColor,
+                            focusedResult: $focusedSearchResult,
+                            refocusedResult: $refocusedSearchResult,
+                            keyboardFocusPending: $search.keyboardFocusPending,
+                            guideReturn: $search.guideReturn,
+                            onOpen: openSearchResult
+                        )
+                    } else if usesGroups && !groupPageOpen && selectedCategory != .whatsNew {
                         groupPageList
                     } else if selectedCategory == .subtitles {
                         VStack(alignment: .leading, spacing: 28) {
                             selectedCategoryHeader
                             SubtitleStyleSettingsView(accentColor: accentColor)
                         }
+                        .onAppear { searchNavigator.categoryShown(selectedCategory) }
                         .padding(.leading, 44)
                         .padding(.trailing, 72)
                         // No bottom padding: the scrolling controls run all the way
@@ -2080,6 +2418,8 @@ struct SettingsView: View {
                                 selectedCategoryHeader
                                 selectedCategoryContent
                             }
+                            // A search's jump waits for the rows from here on.
+                            .onAppear { searchNavigator.categoryShown(selectedCategory) }
                             .padding(.leading, 44)
                             .padding(.trailing, 72)
                             .padding(.vertical, 56)
@@ -2103,11 +2443,20 @@ struct SettingsView: View {
                 // the sidebar and this category hasn't been entered yet, so the
                 // first right-press lands on the first row regardless of which pill
                 // it came from. Cleared once focus enters so re-entry isn't blocked.
-                .environment(\.settingsEntryLocked, focusedCategory != nil && !detailVisited)
+                .environment(\.settingsEntryLocked, focusedCategory != nil && !detailVisited && !searchNavigator.isNavigating)
                 // Back from a setting returns focus to its selected category;
                 // Back from the category list remains handled by the TabView.
                 .onExitCommand {
-                    guard usesGroups, groupPageOpen else {
+                    if search.isOpen {
+                        // Back from the search: to the search field, which keeps the query.
+                        closeSearch()
+                        return
+                    }
+                    if searchNavigator.returnsToResults, !search.query.isEmpty {
+                        returnToSearchResults()
+                        return
+                    }
+                    guard usesGroups, groupPageOpen, selectedCategory != .whatsNew else {
                         focusedCategory = selectedCategory
                         return
                     }
@@ -2130,6 +2479,26 @@ struct SettingsView: View {
                     if focused && pageOpening {
                         pageOpening = false
                     }
+                }
+                .overlay(alignment: .bottom) {
+                    if let notice = searchNavigator.notice {
+                        Text(notice)
+                            .font(.appFont(size: 20, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 26)
+                            .padding(.vertical, 14)
+                            .background(Capsule().fill(Color.black.opacity(0.72)))
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                            .padding(.bottom, 36)
+                            .transition(.opacity)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.2), value: searchNavigator.notice)
+                // Back closed the pages a search result opened: on to the results.
+                .onChange(of: searchNavigator.resultsRequest) { _, _ in
+                    guard searchNavigator.returnsToResults, !search.query.isEmpty else { return }
+                    returnToSearchResults()
                 }
                 .onChange(of: usesGroups) { _, isGrouped in
                     if !isGrouped {
@@ -2184,21 +2553,49 @@ struct SettingsView: View {
             }
         }
         .background(Color.nuvioBackground(amoled: amoled, body: bodyColor).ignoresSafeArea())
+        .background {
+            TopBarEntryFocusObserver(
+                isEnabled: isTopBarEntryObserverEnabled,
+                onEnterFromTopBar: redirectTopBarEntryToSelectedCategory
+            )
+            .frame(width: 0, height: 0)
+        }
         .animation(.easeOut(duration: 0.16), value: presentedLanguagePicker != nil)
         .animation(.easeInOut(duration: 0.18), value: presentedProfilePinMode != nil)
         .onAppear {
+            isSettingsVisible = true
             TVHomeDebugTrace.log("settings.appear category=\(selectedCategory.rawValue)")
         }
         .onDisappear {
+            isSettingsVisible = false
             TVHomeDebugTrace.log("settings.disappear")
             NuvioSyncManager.current?.flushPendingPushes()
+        }
+    }
+
+    private var isTopBarEntryObserverEnabled: Bool {
+        usesTopNavigation
+            && isSettingsVisible
+            && !search.isOpen
+            && !pageOpening
+            && !searchNavigator.isNavigating
+            && presentedLanguagePicker == nil
+            && presentedProfilePinMode == nil
+    }
+
+    private func redirectTopBarEntryToSelectedCategory() {
+        let target = selectedCategory
+        Task { @MainActor in
+            await Task.yield()
+            guard isTopBarEntryObserverEnabled else { return }
+            focusedCategory = target
         }
     }
 
     private var audioLanguageSelection: Binding<[String]> {
         Binding(
             get: {
-                (SubtitleLanguagePreferences.supportedLanguages.contains(audioLanguage) || audioLanguage.caseInsensitiveCompare("Original") == .orderedSame)
+                (SubtitleLanguagePreferences.isKnownLanguageName(audioLanguage) || audioLanguage.caseInsensitiveCompare("Original") == .orderedSame)
                     ? [audioLanguage]
                     : []
             },
@@ -2211,7 +2608,8 @@ struct SettingsView: View {
     private var secondaryAudioLanguageSelection: Binding<[String]> {
         Binding(
             get: {
-                [SubtitleLanguagePreferences.secondaryAudioSettingsOptions.contains(secondaryAudioLanguage)
+                [(SubtitleLanguagePreferences.secondaryAudioSettingsOptions.contains(secondaryAudioLanguage)
+                    || SubtitleLanguagePreferences.legacyLanguageNames.contains(where: { $0.caseInsensitiveCompare(secondaryAudioLanguage) == .orderedSame }))
                     ? secondaryAudioLanguage
                     : SubtitleLanguagePreferences.secondaryAudioDefaultOption]
             },
@@ -2331,16 +2729,93 @@ struct SettingsView: View {
         }
     }
 
+    /// Goes to a setting a search found: its category (and page), focus on its row.
+    private func openSearchResult(_ entry: SettingsSearchEntry) {
+        search.openResult(entry.id)
+        openSettingEntry(entry, returnsToResults: true)
+    }
+
+    /// Goes to a setting directly (for example from What's New), focusing and highlighting its row.
+    private func openSettingEntry(_ entry: SettingsSearchEntry, returnsToResults: Bool) {
+        searchNavigator.go(to: entry, returnsToResults: returnsToResults)
+        guard let category = entry.settingsCategory else { return }
+        if usesGroups { groupPageOpen = true }
+        selectedCategory = category
+        // After the category change's own reset: the pane is entered, not locked.
+        DispatchQueue.main.async { detailVisited = true }
+    }
+
+    /// Back goes to the search results: the last jump came from them.
+    private var backReturnsToResults: Bool {
+        searchNavigator.returnsToResults && !search.query.isEmpty && !search.isOpen
+    }
+
+    private func returnToSearchResults() {
+        searchNavigator.cancel()
+        search.returnToResults()
+        // The results bring its row into view and give it the focus.
+        refocusedSearchResult = search.lastResultID
+    }
+
+    /// The search field selected: the search fills the screen and the focus goes
+    /// to its keyboard, so typing and dictating happen there.
+    private func openSearch() {
+        searchNavigator.cancel()
+        search.open()
+    }
+
+    private func closeSearch() {
+        search.close()
+        searchNavigator.cancel()
+        // Once the categories column, which holds the field, is back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { searchFieldFocus = .field }
+    }
+
+    /// The clear button: the query goes, the focus to the field.
+    private func clearSearch() {
+        search.query = ""
+        searchNavigator.cancel()
+        DispatchQueue.main.async { searchFieldFocus = .field }
+    }
+
+    /// A category picked by hand: the search gives way to it.
+    private func leaveSearch() {
+        search.close()
+        searchNavigator.cancel()
+    }
+
     private var categoryGrid: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 18) {
             Text(L10n.string("nav_settings", fallback: "Settings"))
                 .font(.system(size: 42, weight: .bold))
                 .foregroundColor(.white)
                 .padding(.leading, 10)
 
-            VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                SettingsSearchFieldButton(
+                    query: search.query,
+                    isFocused: searchFieldFocus == .field,
+                    action: openSearch
+                )
+                .focused($searchFieldFocus, equals: .field)
+
+                // Its own button beside the field: one inside the field's button
+                // can't take the focus.
+                if !search.query.isEmpty {
+                    SettingsSearchClearButton(
+                        isFocused: searchFieldFocus == .clear,
+                        action: clearSearch
+                    )
+                    .focused($searchFieldFocus, equals: .clear)
+                }
+            }
+            .onChange(of: search.query) { _, query in
+                if query.isEmpty { searchNavigator.cancel() }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
                 if usesGroups {
-                    ForEach(SettingsPageGroup.allCases) { group in
+                    ForEach(visibleGroups) { group in
                         let isSelectedGroup = group == selectedGroup
                         // A group's pill stands for its open page, or its first.
                         let page = isSelectedGroup ? selectedCategory : group.categories[0]
@@ -2351,14 +2826,20 @@ struct SettingsView: View {
                             isFocused: focusedCategory == page,
                             accentColor: accentColor
                         ) {
-                            if !isSelectedGroup { selectedCategory = group.categories[0] }
-                            groupPageOpen = false
+                            if group == .whatsNew {
+                                selectedCategory = .whatsNew
+                                groupPageOpen = true
+                            } else {
+                                if !isSelectedGroup { selectedCategory = group.categories[0] }
+                                groupPageOpen = false
+                            }
+                            leaveSearch()
                         }
                         .focused($focusedCategory, equals: page)
                         .disabled(!(isSelectedGroup || focusedCategory != nil))
                     }
                 } else {
-                ForEach(SettingsCategory.allCases) { category in
+                ForEach(visibleCategories) { category in
                     let isSelectedCategory = selectedCategory == category
                     let isFocusedCategory = focusedCategory == category
                     // Fixes "left out of the detail pane flashes the wrong pill":
@@ -2381,6 +2862,7 @@ struct SettingsView: View {
                         accentColor: accentColor
                     ) {
                         selectedCategory = category
+                        leaveSearch()
                     }
                     .focused($focusedCategory, equals: category)
                     .disabled(!isFocusable)
@@ -2471,6 +2953,26 @@ struct SettingsView: View {
     @ViewBuilder
     private var selectedCategoryContent: some View {
         switch selectedCategory {
+        case .whatsNew:
+            WhatsNewSettingsView(
+                accentColor: accentColor,
+                onOpenSetting: { entry in
+                    openSettingEntry(entry, returnsToResults: false)
+                },
+                onOpenCategory: { category in
+                    selectedCategory = category
+                    groupPageOpen = false
+                    detailVisited = false
+                    DispatchQueue.main.async { focusedCategory = category }
+                },
+                onDismiss: {
+                    whatsNewDismissedVersion = WhatsNewSettings.currentVersion
+                    selectedCategory = .account
+                    groupPageOpen = false
+                    detailVisited = false
+                    DispatchQueue.main.async { focusedCategory = .account }
+                }
+            )
         case .account:
             AccountSettingsView(
                 accentColor: accentColor,
@@ -2534,6 +3036,1214 @@ struct SettingsView: View {
     }
 }
 
+/// Search in Settings: what the query found, best first, each with where it is. A switch
+/// that nothing else depends on can be flipped right here, from its own button.
+/// What has the focus in the search field's row of the categories column.
+private enum SettingsSearchFieldFocus: Hashable {
+    case field
+    case clear
+}
+
+/// The search field in the categories column. Selecting it opens the search,
+/// where the keyboard is; it shows what was typed there.
+private struct SettingsSearchFieldButton: View {
+    let query: String
+    let isFocused: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                Text(query.isEmpty ? L10n.string("tvos_settings_search_placeholder", fallback: "Search settings") : query)
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundColor(query.isEmpty ? .white.opacity(0.45) : .white)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24)
+            .frame(height: 58)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Capsule())
+            .modifier(GlassCapsule(focused: isFocused))
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+        .accessibilityIdentifier("settings-search-field")
+    }
+}
+
+private struct SettingsSearchClearButton: View {
+    let isFocused: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(isFocused ? .white : .white.opacity(0.7))
+                .frame(width: 58, height: 58)
+                .contentShape(Circle())
+                .modifier(GlassCapsule(focused: isFocused))
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+        .accessibilityLabel(L10n.string("tvos_settings_search_clear", fallback: "Clear search"))
+    }
+}
+
+/// The search, over the whole Settings screen while it is open: the tvOS
+/// keyboard laid out as in Search's Native and Netflix styles, which needs the
+/// screen's width. The results are below it, with the keyboard staying open
+/// so Up from the first result goes back to it; with the grid keyboard (a tvOS
+/// choice) they are beside it.
+private struct SettingsSearchPane: View {
+    @Binding var query: String
+    let accentColor: Color
+    let focusedResult: FocusState<String?>.Binding
+    @Binding var refocusedResult: String?
+    @Binding var keyboardFocusPending: Bool
+    @Binding var guideReturn: SettingsGuideReturn?
+    let onOpen: (SettingsSearchEntry) -> Void
+
+    @AppStorage("nuvio.keyboard.detectedLayout") private var keyboardMode: TVOSKeyboardLayoutMode = .linear
+    @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
+    @State private var linearKeyboardHeight: CGFloat = 220
+
+    private var prompt: String {
+        L10n.string("tvos_settings_search_placeholder", fallback: "Search settings")
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            TVOSKeyboardLayoutDetector(
+                layoutMode: $keyboardMode,
+                linearExpandedHeight: $linearKeyboardHeight
+            )
+            .frame(width: 0, height: 0)
+            .opacity(0)
+
+            if keyboardMode == .grid {
+                NavigationStack {
+                    results(topPadding: 24)
+                        .searchable(text: $query, prompt: prompt)
+                        .autocorrectionDisabled()
+                        #if os(tvOS)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .toolbar(useTopNavigation ? .automatic : .hidden, for: .tabBar)
+                        #endif
+                }
+                .padding(.top, 56)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    NativeSearchKeyboardHost(
+                        text: $query,
+                        prompt: prompt,
+                        isPresented: .constant(true),
+                        isDisabled: false,
+                        topPadding: 56,
+                        expandedHeight: linearKeyboardHeight
+                    )
+                    results(topPadding: 16)
+                }
+            }
+        }
+        .background(
+            SearchKeyboardFocusRequest(isRequested: keyboardFocusPending) {
+                keyboardFocusPending = false
+            }
+        )
+    }
+
+    private func results(topPadding: CGFloat) -> some View {
+        SettingsSearchResultsView(
+            query: query,
+            accentColor: accentColor,
+            focusedResult: focusedResult,
+            refocusedResult: $refocusedResult,
+            guideReturn: $guideReturn,
+            topPadding: topPadding,
+            onOpen: onOpen
+        )
+    }
+}
+
+/// Sends the focus to the keyboard of the search laid out over the view it
+/// backs. With the categories column gone tvOS may move it there itself, so it
+/// looks first; otherwise, as `searchFocused` isn't available on tvOS, it asks
+/// UIKit's focus system for that search's controller, which hands it to its
+/// keyboard.
+private struct SearchKeyboardFocusRequest: UIViewRepresentable {
+    let isRequested: Bool
+    let onDone: () -> Void
+
+    func makeUIView(context: Context) -> SearchKeyboardFocusRequestView {
+        let view = SearchKeyboardFocusRequestView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: SearchKeyboardFocusRequestView, context: Context) {
+        view.onDone = onDone
+        if isRequested { view.start() }
+    }
+}
+
+private final class SearchKeyboardFocusRequestView: UIView {
+    var onDone: (() -> Void)?
+    private var isAttempting = false
+
+    /// The search's controller comes a moment after the pane: a few tries. The
+    /// first only looks where the focus went.
+    private static let delays: [TimeInterval] = [0.1, 0.1, 0.15, 0.25, 0.4]
+
+    func start() {
+        guard !isAttempting else { return }
+        isAttempting = true
+        attempt(0)
+    }
+
+    private func attempt(_ index: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.delays[index]) { [weak self] in
+            guard let self else { return }
+            let done = self.focusIsOnSearch() || (index > 0 && self.focusKeyboard())
+            if done || index + 1 >= Self.delays.count {
+                self.isAttempting = false
+                self.onDone?()
+            } else {
+                self.attempt(index + 1)
+            }
+        }
+    }
+
+    /// Whether the focus is already in the search: on its keyboard.
+    private func focusIsOnSearch() -> Bool {
+        guard let window,
+              let item = UIFocusSystem.focusSystem(for: window)?.focusedItem,
+              let search = Self.searchEnvironment(in: window, within: convert(bounds, to: window)) else { return false }
+        var environment: UIFocusEnvironment? = item
+        while let current = environment {
+            if current === search { return true }
+            environment = current.parentFocusEnvironment
+        }
+        return false
+    }
+
+    /// Whether the focus moved.
+    private func focusKeyboard() -> Bool {
+        guard let window, let focusSystem = UIFocusSystem.focusSystem(for: window) else { return false }
+        let area = convert(bounds, to: window)
+        guard let target = Self.searchEnvironment(in: window, within: area) else { return false }
+        let before = focusSystem.focusedItem
+        focusSystem.requestFocusUpdate(to: target)
+        focusSystem.updateFocusIfNeeded()
+        guard let after = focusSystem.focusedItem else { return false }
+        return after !== before
+    }
+
+    /// The controller of the search bar laid out over `area`; the bar itself
+    /// when it has none.
+    private static func searchEnvironment(in window: UIWindow, within area: CGRect) -> UIFocusEnvironment? {
+        guard let bar = searchBar(in: window, window: window, within: area) else { return nil }
+        var responder: UIResponder? = bar
+        while let current = responder {
+            if current is UISearchController || current is UISearchContainerViewController,
+               let controller = current as? UIViewController {
+                return controller
+            }
+            responder = current.next
+        }
+        return bar
+    }
+
+    private static func searchBar(in view: UIView, window: UIWindow, within area: CGRect) -> UISearchBar? {
+        guard !view.isHidden, view.alpha > 0 else { return nil }
+        if let bar = view as? UISearchBar, bar.convert(bar.bounds, to: window).intersects(area) {
+            return bar
+        }
+        for subview in view.subviews {
+            if let bar = searchBar(in: subview, window: window, within: area) { return bar }
+        }
+        return nil
+    }
+}
+
+private struct SettingsSearchResultsView: View {
+    let query: String
+    let accentColor: Color
+    let focusedResult: FocusState<String?>.Binding
+    /// The result to give the focus back to (Back from it); nil once it has it.
+    @Binding var refocusedResult: String?
+    /// A setting opened from a guide: its chapter opens again when the results show.
+    @Binding var guideReturn: SettingsGuideReturn?
+    var topPadding: CGFloat = 56
+    let onOpen: (SettingsSearchEntry) -> Void
+
+    @State private var results: [SettingsSearchResult] = []
+    /// Bumped when a switch is flipped here, so the values are read again.
+    @State private var valueRevision = 0
+    @ObservedObject private var assistant = SettingsAssistant.shared
+    /// The Settings Assistant has a provider and a key (read once, from the Keychain).
+    @State private var assistantAvailable = false
+    @ObservedObject private var guideLibrary = SettingsGuideLibrary.shared
+    @State private var guideHits: [SettingsGuideSearch.Hit] = []
+    /// The guide chapter open in the reader, and the block its focus starts on.
+    @State private var openGuide: SettingsGuideReaderTarget?
+
+    private var hasQuery: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The waits between the tries to give a result the focus back.
+    private static let refocusDelays: [TimeInterval] = [0.05, 0.1, 0.15, 0.2, 0.25]
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if hasQuery {
+                        resultList
+                    } else {
+                        Text(L10n.string("tvos_settings_search_hint", fallback: "Type or dictate what you're looking for"))
+                            .font(.appFont(size: 22, weight: .medium))
+                            .foregroundColor(.white.opacity(0.56))
+                    }
+                }
+                .padding(.leading, 44)
+                .padding(.trailing, 72)
+                .padding(.top, topPadding)
+                .padding(.bottom, 56)
+            }
+            .onAppear {
+                assistantAvailable = assistant.isAvailable
+                if assistantAvailable { assistant.prepareGuides() }
+                assistant.queryChanged(query)
+                guideLibrary.refreshIfDue()
+                search()
+                refocus(proxy)
+                reopenGuide()
+            }
+            .onChange(of: query) { _, newQuery in
+                assistant.queryChanged(newQuery)
+                search()
+            }
+            .onChange(of: guideLibrary.version) { _, _ in
+                search()
+                reopenGuide()
+            }
+            .onChange(of: refocusedResult) { _, id in
+                if id != nil { refocus(proxy) }
+            }
+        }
+        .fullScreenCover(item: $openGuide) { target in
+            SettingsGuideReader(
+                guide: guideLibrary.guide(id: target.chapter.guideID),
+                chapter: target.chapter,
+                startBlock: target.startBlock,
+                accentColor: accentColor,
+                onOpenSetting: openSetting
+            )
+        }
+    }
+
+    /// Back from a setting a guide opened: the guide again, where it was.
+    private func reopenGuide() {
+        guard let back = guideReturn, let chapter = guideLibrary.chapter(id: back.chapterID) else { return }
+        guideReturn = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            openGuide = SettingsGuideReaderTarget(chapter: chapter, startBlock: back.blockID)
+        }
+    }
+
+    /// A setting a guide links to: the reader closes and Settings goes to the setting.
+    private func openSetting(_ entry: SettingsSearchEntry, chapter: SettingsGuideChapter, blockID: Int) {
+        openGuide = nil
+        let back = SettingsGuideReturn(chapterID: chapter.id, blockID: blockID)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            onOpen(entry)
+            // After the result opened: opening it closes the search, which forgets the guide.
+            guideReturn = back
+        }
+    }
+
+    /// Gives the focus back to the result Back came from. The list builds its rows
+    /// as they scroll in, and tvOS settles the focus on the list as it shows, so
+    /// the row is brought into view and the focus asked for until it holds.
+    private func refocus(_ proxy: ScrollViewProxy, attempt: Int = 0) {
+        guard let id = refocusedResult else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.refocusDelays[attempt]) {
+            guard refocusedResult == id else { return }
+            // Gone from the results: the focus stays where tvOS put it.
+            guard let target = focusTarget(for: id) else {
+                refocusedResult = nil
+                return
+            }
+            if attempt > 0, focusedResult.wrappedValue == target {
+                refocusedResult = nil
+                return
+            }
+            proxy.scrollTo(target, anchor: .center)
+            focusedResult.wrappedValue = target
+            if attempt + 1 < Self.refocusDelays.count {
+                refocus(proxy, attempt: attempt + 1)
+            } else {
+                refocusedResult = nil
+            }
+        }
+    }
+
+    /// The row of the result Back came from: in the assistant's answer when it was
+    /// opened from there, otherwise in the results.
+    private func focusTarget(for id: String) -> String? {
+        if let opened = assistant.lastOpenedFocusID, opened == Self.assistantFocusID(id),
+           assistantEntries.contains(where: { $0.id == id }) {
+            return opened
+        }
+        if guideHits.contains(where: { Self.guideFocusID($0) == id }) { return id }
+        return results.contains(where: { $0.id == id }) ? id : nil
+    }
+
+    /// A setting in the assistant's answer: its own focus, as it can be in the results too.
+    private static func assistantFocusID(_ id: String) -> String { "assistant:\(id)" }
+
+    private func isAbout(_ question: String) -> Bool {
+        SettingsAssistantPrompt.folded(question.trimmingCharacters(in: .whitespacesAndNewlines))
+            == SettingsAssistantPrompt.folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private var assistantEntries: [SettingsSearchEntry] {
+        if case .answered(let answer) = assistant.state, isAbout(answer.question) { return answer.entries }
+        return []
+    }
+
+    /// Ask AI, then its answer and the settings it names, above the results.
+    @ViewBuilder
+    private var assistantSection: some View {
+        let provider = SettingsAssistantSettings.provider().rawValue
+        let quoted = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch assistant.state {
+        case .asking(let question) where isAbout(question):
+            SettingsAssistantAskRow(
+                title: L10n.format("settings_assistant_asking", fallback: "Asking %@…", provider),
+                subtitle: "“\(quoted)”",
+                isBusy: true,
+                accentColor: accentColor
+            ) {}
+        case .answered(let answer) where isAbout(answer.question):
+            SettingsAssistantAskRow(
+                title: L10n.string("settings_assistant_ask_again", fallback: "Ask again"),
+                subtitle: "“\(quoted)”",
+                isBusy: false,
+                accentColor: accentColor
+            ) {
+                assistant.ask(query)
+            }
+            if !answer.text.isEmpty {
+                SettingsAssistantAnswerCard(text: answer.text, accentColor: accentColor)
+            }
+            if !answer.entries.isEmpty {
+                Text(L10n.string("settings_assistant_suggested", fallback: "Settings for this"))
+                    .font(.appFont(size: 20, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.56))
+                    .padding(.top, 6)
+                ForEach(answer.entries) { entry in
+                    let focusID = Self.assistantFocusID(entry.id)
+                    SettingsSearchResultRow(
+                        result: SettingsSearchResult(entry: entry, path: SettingsSearchIndex.shared.path(of: entry), score: 0),
+                        accentColor: accentColor,
+                        revision: valueRevision,
+                        focusedResult: focusedResult,
+                        focusID: focusID,
+                        onOpen: {
+                            assistant.lastOpenedFocusID = focusID
+                            onOpen(entry)
+                        },
+                        onToggle: { toggle(entry) }
+                    )
+                    .id(focusID)
+                }
+            }
+        case .failed(let question, let message) where isAbout(question):
+            SettingsAssistantAskRow(
+                title: L10n.string("settings_assistant_try_again", fallback: "Try again"),
+                subtitle: "“\(quoted)”",
+                isBusy: false,
+                accentColor: accentColor
+            ) {
+                assistant.ask(query)
+            }
+            SettingsAssistantAnswerCard(text: message, accentColor: accentColor, isError: true)
+        default:
+            SettingsAssistantAskRow(
+                title: L10n.string("settings_assistant_ask", fallback: "Ask AI"),
+                subtitle: L10n.format(
+                    "settings_assistant_ask_subtitle",
+                    fallback: "“%@” — answered from Nuvio's settings and guides with your %@ key",
+                    quoted,
+                    provider
+                ),
+                isBusy: false,
+                accentColor: accentColor
+            ) {
+                assistant.ask(query)
+            }
+        }
+    }
+
+    private static func guideFocusID(_ hit: SettingsGuideSearch.Hit) -> String { "guide:\(hit.id)" }
+
+    /// The guides' chapters about the search, above the settings.
+    @ViewBuilder
+    private var guideSection: some View {
+        if !guideHits.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.string("settings_guides_title", fallback: "Guides"))
+                    .font(.appFont(size: 30, weight: .bold))
+                    .foregroundColor(.white)
+                Text(L10n.format("settings_guides_count", fallback: "%@ in the guides for “%@”", "\(guideHits.count)", query))
+                    .font(.appFont(size: 20, weight: .medium))
+                    .foregroundColor(.white.opacity(0.56))
+            }
+            .padding(.bottom, 6)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], alignment: .leading, spacing: 24) {
+                ForEach(guideHits) { hit in
+                    SettingsGuideCard(
+                        chapter: hit.chapter,
+                        isFocused: focusedResult.wrappedValue == Self.guideFocusID(hit),
+                        accentColor: accentColor
+                    ) {
+                        openGuide = SettingsGuideReaderTarget(chapter: hit.chapter, startBlock: nil)
+                    }
+                    .focused(focusedResult, equals: Self.guideFocusID(hit))
+                    .id(Self.guideFocusID(hit))
+                }
+            }
+            .padding(.bottom, 28)
+        }
+    }
+
+    /// Settings › Integrations › Settings Assistant › AI Provider, where AI is set up.
+    private static let assistantProviderEntry = SettingsSearchIndex.shared.entries.first {
+        $0.title == "surprise_me_ai_provider" && $0.pages.contains(.settingsAssistant)
+    }
+
+    /// AI isn't set up: what it would add, and a way to its settings.
+    @ViewBuilder
+    private var assistantSetupRow: some View {
+        if let entry = Self.assistantProviderEntry {
+            SettingsAssistantAskRow(
+                title: L10n.string("settings_assistant_setup", fallback: "Search with AI"),
+                subtitle: L10n.string(
+                    "settings_assistant_setup_subtitle",
+                    fallback: "Ask in your own words: AI finds the right setting better and faster. Set it up with a free Gemini key (recommended)."
+                ),
+                isBusy: false,
+                accentColor: accentColor
+            ) {
+                onOpen(entry)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var resultList: some View {
+        if assistantAvailable || assistant.question.map(isAbout) == true {
+            assistantSection
+            Color.clear.frame(height: 18)
+        } else if Self.assistantProviderEntry != nil {
+            assistantSetupRow
+            Color.clear.frame(height: 18)
+        }
+        guideSection
+
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.string("tvos_settings_search_results", fallback: "Search Results"))
+                .font(.appFont(size: 40, weight: .bold))
+                .foregroundColor(.white)
+            Text(L10n.format("tvos_settings_search_count", fallback: "%@ found for “%@”", "\(results.count)", query))
+                .font(.appFont(size: 20, weight: .medium))
+                .foregroundColor(.white.opacity(0.56))
+        }
+        .padding(.bottom, 14)
+
+        if results.isEmpty {
+            Text(L10n.string("tvos_settings_search_nothing", fallback: "No setting matches. Try another word, or the English name."))
+                .font(.appFont(size: 22, weight: .medium))
+                .foregroundColor(.white.opacity(0.7))
+        }
+
+        ForEach(results) { result in
+            SettingsSearchResultRow(
+                result: result,
+                accentColor: accentColor,
+                revision: valueRevision,
+                focusedResult: focusedResult,
+                onOpen: {
+                    assistant.lastOpenedFocusID = nil
+                    onOpen(result.entry)
+                },
+                onToggle: { toggle(result.entry) }
+            )
+            .id(result.id)
+        }
+    }
+
+    private func search() {
+        results = SettingsSearchEngine.results(for: query, in: .shared)
+        guideHits = SettingsGuideSearch.isShownInSearch()
+            ? SettingsGuideSearch.hits(for: query, in: guideLibrary.guides)
+            : []
+    }
+
+    private func toggle(_ entry: SettingsSearchEntry) {
+        guard entry.quickToggle == true, let key = entry.valueKey,
+              case .bool(let fallback)? = entry.valueDefault else { return }
+        let store = ProfileSettings.current
+        let current = (store.object(forKey: key) as? Bool) ?? fallback
+        store.set(!current, forKey: key)
+        valueRevision &+= 1
+    }
+}
+
+private struct SettingsSearchResultRow: View {
+    let result: SettingsSearchResult
+    let accentColor: Color
+    let revision: Int
+    let focusedResult: FocusState<String?>.Binding
+    /// The row's focus value: the result's id, unless the row is in the assistant's answer.
+    var focusID: String? = nil
+    let onOpen: () -> Void
+    let onToggle: () -> Void
+
+    private var entry: SettingsSearchEntry { result.entry }
+    private var rowID: String { focusID ?? result.id }
+    private var isFocused: Bool { focusedResult.wrappedValue == rowID }
+    /// The switch's focus, in the results' focus binding.
+    private var toggleID: String { "\(rowID)#switch" }
+    private var toggleFocused: Bool { focusedResult.wrappedValue == toggleID }
+
+    /// A switch's state, or an option's choice, as stored now.
+    private var storedValue: (text: String, isOn: Bool?)? {
+        _ = revision
+        guard let key = entry.valueKey, let fallback = entry.valueDefault else { return nil }
+        let store = ProfileSettings.current
+        switch fallback {
+        case .bool(let defaultValue):
+            let isOn = (store.object(forKey: key) as? Bool) ?? defaultValue
+            return (isOn ? L10n.string("subtitle_on", fallback: "On") : L10n.string("playback_afr_off", fallback: "Off"), isOn)
+        case .text(let defaultValue):
+            return (L10n.optionLabel(store.string(forKey: key) ?? defaultValue), nil)
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button(action: onOpen) {
+                SettingsRowShell(isFocused: isFocused, accentColor: accentColor) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(result.path.joined(separator: "  ›  "))
+                            .font(.appFont(size: 16, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.5))
+                            .lineLimit(1)
+                        Text(entry.kind == .group
+                             ? L10n.format("tvos_settings_search_group", fallback: "%@ (group)", entry.localizedTitle)
+                             : entry.localizedTitle)
+                            .font(.appFont(size: 22, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                        if let subtitle = entry.localizedSubtitle, !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.appFont(size: 17, weight: .medium))
+                                .foregroundColor(.white.opacity(0.56))
+                                .lineLimit(2)
+                        }
+                    }
+
+                    Spacer(minLength: 20)
+
+                    if let value = storedValue, value.isOn == nil || entry.quickToggle != true {
+                        Text(value.text)
+                            .font(.appFont(size: 19, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.75))
+                            .lineLimit(1)
+                            .frame(maxWidth: 220, alignment: .trailing)
+                    }
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white.opacity(0.45))
+                }
+            }
+            .buttonStyle(PosterCardButtonStyle())
+            .focused(focusedResult, equals: rowID)
+            .focusEffectDisabledIfAvailable()
+
+            if entry.quickToggle == true, let isOn = storedValue?.isOn {
+                Button(action: onToggle) {
+                    SettingsRowShell(isFocused: toggleFocused, accentColor: accentColor) {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(isOn ? accentColor : Color.white.opacity(0.24))
+                            .frame(width: 54, height: 30)
+                            .overlay(alignment: isOn ? .trailing : .leading) {
+                                Circle()
+                                    .fill(isOn && accentColor == .white ? Color.black : Color.white)
+                                    .frame(width: 22, height: 22)
+                                    .padding(4)
+                            }
+                    }
+                }
+                .buttonStyle(PosterCardButtonStyle())
+                .focused(focusedResult, equals: toggleID)
+                .focusEffectDisabledIfAvailable()
+                .accessibilityLabel(entry.localizedTitle)
+                .accessibilityValue(storedValue?.text ?? "")
+            }
+        }
+    }
+}
+
+/// Ask AI in the Settings search: asks, shows that it's asking, asks again.
+private struct SettingsAssistantAskRow: View {
+    let title: String
+    let subtitle: String
+    let isBusy: Bool
+    let accentColor: Color
+    let action: () -> Void
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button {
+            guard !isBusy else { return }
+            action()
+        } label: {
+            SettingsRowShell(isFocused: isFocused, accentColor: accentColor) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundColor(accentColor)
+                    .frame(width: 44, height: 44)
+
+                SettingsRowText(title: title, subtitle: subtitle)
+
+                Spacer(minLength: 24)
+
+                if isBusy {
+                    ProgressView()
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(accentColor)
+                }
+            }
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focused($isFocused)
+        .focusEffectDisabledIfAvailable()
+    }
+}
+
+/// The assistant's answer (or why there's none). It takes the focus, so a long one
+/// can be scrolled to and read.
+private struct SettingsAssistantAnswerCard: View {
+    let text: String
+    let accentColor: Color
+    var isError = false
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        Button {} label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: isError ? "exclamationmark.triangle" : "sparkles")
+                    Text(isError
+                         ? L10n.string("settings_assistant_no_answer", fallback: "No answer")
+                         : L10n.string("settings_assistant_answer_label", fallback: "AI answer"))
+                }
+                .font(.appFont(size: 17, weight: .semibold))
+                .foregroundColor(.white.opacity(0.6))
+
+                Text(text)
+                    .font(.appFont(size: 21, weight: .medium))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(26)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .fill(Color.white.opacity(isFocused ? 0.16 : 0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(isFocused ? AppFocusOutline.color : Color.white.opacity(0.12), lineWidth: isFocused ? AppFocusOutline.width : 1)
+            )
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focused($isFocused)
+        .focusEffectDisabledIfAvailable()
+    }
+}
+
+/// A guide's chapter in the search results.
+private struct SettingsGuideCard: View {
+    let chapter: SettingsGuideChapter
+    let isFocused: Bool
+    let accentColor: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed")
+                        .font(.system(size: 16, weight: .semibold))
+                    Text([chapter.guideTitle, chapter.parent].compactMap { $0 }.joined(separator: "  ›  "))
+                        .font(.appFont(size: 17, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(.white.opacity(0.6))
+                Text(chapter.title)
+                    .font(.appFont(size: 24, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !chapter.excerpt.isEmpty {
+                    Text(chapter.excerpt)
+                        .font(.appFont(size: 18, weight: .medium))
+                        .foregroundColor(.white.opacity(0.7))
+                        .lineLimit(2)
+                }
+                if let footer {
+                    Text(footer)
+                        .font(.appFont(size: 16, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.55))
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
+            .settingsGlass(shape: RoundedRectangle(cornerRadius: 26, style: .continuous), isProminent: false)
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(isFocused ? AppFocusOutline.color : Color.white.opacity(0.10), lineWidth: isFocused ? AppFocusOutline.width : 1)
+            )
+            .animation(.easeOut(duration: 0.18), value: isFocused)
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+    }
+
+    private var footer: String? {
+        var parts: [String] = []
+        if chapter.stepCount > 0 {
+            parts.append(L10n.format("settings_guides_steps", fallback: "%@ steps", "\(chapter.stepCount)"))
+        }
+        if !chapter.links.isEmpty {
+            parts.append(L10n.format("settings_guides_settings", fallback: "%@ settings to go to", "\(chapter.links.count)"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// A guide, full screen: its chapters on the left, the chapter's text on the right, with a
+/// button under each step or paragraph for every setting it names, which goes to it.
+private struct SettingsGuideReader: View {
+    let guide: SettingsGuide?
+    let startBlock: Int?
+    let accentColor: Color
+    let onOpenSetting: (SettingsSearchEntry, SettingsGuideChapter, Int) -> Void
+
+    @State private var chapter: SettingsGuideChapter
+    @FocusState private var focus: String?
+    /// A picture shown full screen.
+    @State private var fullPicture: SettingsGuideBlock?
+
+    init(
+        guide: SettingsGuide?,
+        chapter: SettingsGuideChapter,
+        startBlock: Int?,
+        accentColor: Color,
+        onOpenSetting: @escaping (SettingsSearchEntry, SettingsGuideChapter, Int) -> Void
+    ) {
+        self.guide = guide
+        self.startBlock = startBlock
+        self.accentColor = accentColor
+        self.onOpenSetting = onOpenSetting
+        _chapter = State(initialValue: chapter)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 56) {
+            chapterList
+                .frame(width: 440)
+                .focusSection()
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text(([chapter.guideTitle, chapter.parent].compactMap { $0 } + [chapter.title]).joined(separator: "  ›  "))
+                            .font(.appFont(size: 18, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
+                        Text(chapter.title)
+                            .font(.appFont(size: 40, weight: .bold))
+                            .foregroundColor(.white)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 6)
+                        ForEach(chapter.blocks) { block in
+                            blockView(block)
+                                .id(block.id)
+                        }
+                        Text(L10n.string("settings_guides_reader_hint", fallback: "Select a setting to go to it. Back returns to the search results."))
+                            .font(.appFont(size: 17, weight: .medium))
+                            .foregroundColor(.white.opacity(0.5))
+                            .padding(.top, 20)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 60)
+                    .padding(.trailing, 80)
+                }
+                .focusSection()
+                .onAppear { focusStart(proxy, block: startBlock) }
+                .onChange(of: chapter.id) { _, _ in
+                    if let first = chapter.blocks.first { proxy.scrollTo(first.id, anchor: .top) }
+                }
+            }
+        }
+        .padding(.leading, 80)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(red: 0.05, green: 0.06, blue: 0.08).ignoresSafeArea())
+        .disabled(fullPicture != nil)
+        .overlay {
+            if let block = fullPicture, case .image(let path) = block.kind {
+                fullPictureView(block, path: path)
+            }
+        }
+    }
+
+    /// A picture across the screen; Select or Back goes back to it in the chapter.
+    private func fullPictureView(_ block: SettingsGuideBlock, path: String) -> some View {
+        ZStack {
+            Color.black.opacity(0.96).ignoresSafeArea()
+            Button {
+                closeFullPicture()
+            } label: {
+                SettingsGuidePicture(path: path, caption: block.text, isFullScreen: true)
+                    .padding(48)
+            }
+            .buttonStyle(PosterCardButtonStyle())
+            .focusEffectDisabledIfAvailable()
+            .focused($focus, equals: "picture")
+            .onExitCommand { closeFullPicture() }
+        }
+        .onAppear {
+            DispatchQueue.main.async { focus = "picture" }
+        }
+    }
+
+    private func closeFullPicture() {
+        let id = fullPicture?.id
+        fullPicture = nil
+        if let id { DispatchQueue.main.async { focus = "block:\(id)" } }
+    }
+
+    private var chapterList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed")
+                        .font(.system(size: 18, weight: .semibold))
+                    Text(L10n.string("settings_guides_guide", fallback: "Guide"))
+                        .font(.appFont(size: 18, weight: .semibold))
+                }
+                .foregroundColor(.white.opacity(0.6))
+                Text(chapter.guideTitle)
+                    .font(.appFont(size: 32, weight: .bold))
+                    .foregroundColor(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 16)
+                ForEach(guide?.chapters ?? [chapter]) { item in
+                    if item.blocks.isEmpty {
+                        // A chapter that only heads its sections.
+                        Text(item.title)
+                            .font(.appFont(size: 19, weight: .bold))
+                            .foregroundColor(.white.opacity(0.55))
+                            .padding(.horizontal, 18)
+                            .padding(.top, 14)
+                    } else {
+                        chapterButton(item)
+                    }
+                }
+            }
+            .padding(.vertical, 60)
+        }
+    }
+
+    private func chapterButton(_ item: SettingsGuideChapter) -> some View {
+        let isSelected = item.id == chapter.id
+        let isFocused = focus == "chapter:\(item.id)"
+        return Button {
+            chapter = item
+        } label: {
+            Text(item.title)
+                .font(.appFont(size: item.level > 2 ? 19 : 21, weight: isSelected ? .bold : .medium))
+                .foregroundColor(isFocused ? .black : .white.opacity(isSelected ? 1 : 0.7))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, item.level > 2 ? 9 : 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(isFocused ? Color.white : Color.white.opacity(isSelected ? 0.12 : 0))
+                )
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+        .focused($focus, equals: "chapter:\(item.id)")
+        .padding(.leading, item.level > 2 ? 22 : 0)
+    }
+
+    /// The settings a block names, each once, as the list knows them.
+    private func settings(in block: SettingsGuideBlock) -> [SettingsSearchEntry] {
+        var seen = Set<String>()
+        return block.links
+            .compactMap { SettingsSearchIndex.shared.entry(forGuideLink: $0.target) }
+            .filter { seen.insert($0.id).inserted }
+    }
+
+    @ViewBuilder
+    private func blockView(_ block: SettingsGuideBlock) -> some View {
+        let entries = settings(in: block)
+        let blockFocus = "block:\(block.id)"
+        if case .image(let path) = block.kind {
+            pictureButton(block, path: path)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                blockContent(block)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(Color.white.opacity(focus == blockFocus ? 0.08 : 0))
+                    )
+                    // Text with no setting to go to still takes the focus, so the remote scrolls through it.
+                    .focusable(entries.isEmpty)
+                    .focused($focus, equals: blockFocus)
+                if !entries.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .leading)], alignment: .leading, spacing: 14) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                            settingButton(entry, block: block, index: index)
+                        }
+                    }
+                    .padding(.leading, indent(of: block) + 14)
+                }
+            }
+        }
+    }
+
+    /// A picture in the chapter: Select shows it across the screen.
+    private func pictureButton(_ block: SettingsGuideBlock, path: String) -> some View {
+        let id = "block:\(block.id)"
+        let isFocused = focus == id
+        return Button {
+            fullPicture = block
+        } label: {
+            SettingsGuidePicture(path: path, caption: block.text, isFullScreen: false, isFocused: isFocused)
+                .frame(maxWidth: 980, alignment: .leading)
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(Color.white.opacity(isFocused ? 0.1 : 0))
+                )
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+        .focused($focus, equals: id)
+        .accessibilityLabel(block.text)
+    }
+
+    private func indent(of block: SettingsGuideBlock) -> CGFloat {
+        switch block.kind {
+        case .bullet(let level): return CGFloat(level) * 32 + 28
+        case .step: return 56
+        default: return 0
+        }
+    }
+
+    private func settingButton(_ entry: SettingsSearchEntry, block: SettingsGuideBlock, index: Int) -> some View {
+        let id = "link:\(block.id):\(index)"
+        let isFocused = focus == id
+        return Button {
+            onOpenSetting(entry, chapter, block.id)
+        } label: {
+            HStack(spacing: 10) {
+                Text(entry.anchorTitle ?? entry.localizedTitle)
+                    .font(.appFont(size: 19, weight: .semibold))
+                    .lineLimit(1)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 15, weight: .bold))
+            }
+            .foregroundColor(isFocused ? .black : .white)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .background(Capsule().fill(isFocused ? Color.white : Color.white.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(isFocused ? 0 : 0.16), lineWidth: 1))
+        }
+        .buttonStyle(PosterCardButtonStyle())
+        .focusEffectDisabledIfAvailable()
+        .focused($focus, equals: id)
+        .accessibilityHint(SettingsSearchIndex.shared.path(of: entry).joined(separator: ", "))
+    }
+
+    @ViewBuilder
+    private func blockContent(_ block: SettingsGuideBlock) -> some View {
+        switch block.kind {
+        case .heading:
+            Text(SettingsGuideParser.attributed(block.text))
+                .font(.appFont(size: 27, weight: .bold))
+                .foregroundColor(.white)
+                .padding(.top, 10)
+        case .paragraph:
+            Text(SettingsGuideParser.attributed(block.text))
+                .font(.appFont(size: 22, weight: .regular))
+                .foregroundColor(.white.opacity(0.86))
+                .fixedSize(horizontal: false, vertical: true)
+        case .bullet(let level):
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("•")
+                    .font(.appFont(size: 22, weight: .bold))
+                    .foregroundColor(.white.opacity(0.6))
+                Text(SettingsGuideParser.attributed(block.text))
+                    .font(.appFont(size: 22, weight: .regular))
+                    .foregroundColor(.white.opacity(0.86))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.leading, CGFloat(level) * 32)
+        case .step(let number):
+            HStack(alignment: .top, spacing: 16) {
+                Text("\(number)")
+                    .font(.appFont(size: 19, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.white.opacity(0.12)))
+                Text(SettingsGuideParser.attributed(block.text))
+                    .font(.appFont(size: 22, weight: .regular))
+                    .foregroundColor(.white.opacity(0.86))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
+        case .tableRow(let isHeader):
+            HStack(alignment: .top, spacing: 20) {
+                ForEach(Array(block.cells.enumerated()), id: \.offset) { _, cell in
+                    Text(SettingsGuideParser.attributed(cell))
+                        .font(.appFont(size: 19, weight: isHeader ? .bold : .regular))
+                        .foregroundColor(.white.opacity(isHeader ? 1 : 0.82))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            }
+            .padding(.vertical, 4)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Color.white.opacity(isHeader ? 0.25 : 0.08)).frame(height: 1)
+            }
+        case .code:
+            Text(block.text)
+                .font(.system(size: 19, design: .monospaced))
+                .foregroundColor(.white.opacity(0.86))
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.06)))
+        case .image:
+            // Shown by `pictureButton`.
+            EmptyView()
+        }
+    }
+
+    /// The focus starts on `block` (or the chapter's first), on its first setting if it has one.
+    private func focusStart(_ proxy: ScrollViewProxy, block id: Int?) {
+        let block = id.flatMap { id in chapter.blocks.first { $0.id == id } } ?? chapter.blocks.first
+        guard let block else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            proxy.scrollTo(block.id, anchor: .center)
+            focus = settings(in: block).isEmpty ? "block:\(block.id)" : "link:\(block.id):0"
+        }
+    }
+}
+
+/// A guide's picture, downloaded when it shows (`SettingsGuidePictures`), with its caption.
+private struct SettingsGuidePicture: View {
+    let path: String
+    let caption: String
+    let isFullScreen: Bool
+    var isFocused = false
+
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: isFullScreen ? .center : .leading, spacing: 12) {
+            Group {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                } else {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.white.opacity(0.06))
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .overlay {
+                            if failed {
+                                Label(
+                                    L10n.string("settings_guides_picture_failed", fallback: "The picture couldn't be loaded"),
+                                    systemImage: "photo"
+                                )
+                                .font(.appFont(size: 19, weight: .medium))
+                                .foregroundColor(.white.opacity(0.5))
+                            } else {
+                                ProgressView()
+                            }
+                        }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.white.opacity(isFocused ? 0.9 : 0.12), lineWidth: isFocused ? 4 : 1)
+            )
+            if !caption.isEmpty || isFocused {
+                HStack(spacing: 10) {
+                    if !caption.isEmpty {
+                        Text(SettingsGuideParser.attributed(caption))
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                    if isFocused, !isFullScreen {
+                        Text(L10n.string("settings_guides_picture_enlarge", fallback: "Select to see it full screen"))
+                            .foregroundColor(.white.opacity(0.45))
+                    }
+                }
+                .font(.appFont(size: 18, weight: .medium))
+                .lineLimit(2)
+            }
+        }
+        .task(id: path) { await load() }
+    }
+
+    private func load() async {
+        guard image == nil else { return }
+        let library = SettingsGuideLibrary.shared
+        let data = await SettingsGuidePictures.shared.data(for: path, source: SettingsGuideLibrary.pictureSource, version: library.version)
+        if let data, let picture = UIImage(data: data) {
+            image = picture
+        } else {
+            failed = true
+        }
+    }
+}
+
 /// A page of a Settings group: icon, title and what the page holds.
 private struct SettingsGroupPageRow: View {
     let title: String
@@ -2577,21 +4287,21 @@ private struct SettingsCategoryPill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 22) {
+            HStack(spacing: 18) {
                 Image(systemName: iconName)
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.system(size: 28, weight: .semibold))
                     .foregroundColor(iconColor)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 36, height: 36)
 
                 Text(title)
-                    .font(.system(size: 30, weight: .bold))
+                    .font(.system(size: 26, weight: .bold))
                     .foregroundColor(textColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.68)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 26)
-            .frame(width: 430, height: 92, alignment: .leading)
+            .padding(.horizontal, 24)
+            .frame(width: 430, height: 72, alignment: .leading)
             .modifier(SettingsCategoryPillBackground(isSelected: isSelected, isFocused: isFocused))
             .overlay(
                 Capsule()
@@ -2640,6 +4350,92 @@ private struct SettingsCategoryPillBackground: ViewModifier {
     }
 }
 
+/// Settings > Account > Remember Last Profile and Choose Profile on Return. Remember Last Profile
+/// opens the last profile when Nuvio starts or comes back. Choose Profile on Return overrides it
+/// and asks who's watching each time, except on the first return after an external player that
+/// Nuvio opened.
+enum ProfileStartupSettings {
+    static let remembersLastProfileByDefault = true
+    static let choosesOnReturnByDefault = false
+
+    /// Remember Last Profile when the standard defaults hold no value: the one an older build
+    /// saved in the active profile's settings, or else the default. The app and Settings both
+    /// use it, so the switch shows what the app does.
+    static func remembersLastProfileFallback(in profileSettings: UserDefaults) -> Bool {
+        (profileSettings.object(forKey: SettingsKey.profileAutoSelectLast) as? Bool)
+            ?? remembersLastProfileByDefault
+    }
+
+    /// Choose Profile on Return when the standard defaults hold no value, as above.
+    static func choosesOnReturnFallback(in profileSettings: UserDefaults) -> Bool {
+        (profileSettings.object(forKey: SettingsKey.profileRequireSelectionAfterBackground) as? Bool)
+            ?? choosesOnReturnByDefault
+    }
+
+    /// Remember Last Profile's switch is on only while it applies, since Choose Profile on Return
+    /// overrides it.
+    static func showsRemembersLastProfile(remembers: Bool, choosesOnReturn: Bool) -> Bool {
+        remembers && !choosesOnReturn
+    }
+
+    /// What Remember Last Profile's switch stores. Turning it on also turns Choose Profile on
+    /// Return off, which would otherwise override it.
+    static func settingRemembersLastProfile(
+        _ on: Bool,
+        choosesOnReturn: Bool
+    ) -> (remembers: Bool, choosesOnReturn: Bool) {
+        (on, on ? false : choosesOnReturn)
+    }
+
+    /// Whether a launch opens the last profile, before the checks for a PIN and for real profiles.
+    /// With Choose Profile on Return, only on the first return after an external player.
+    static func opensLastProfileAtLaunch(
+        remembers: Bool,
+        choosesOnReturn: Bool,
+        returnsFromExternalPlayer: Bool
+    ) -> Bool {
+        choosesOnReturn ? returnsFromExternalPlayer : remembers
+    }
+
+    /// Whether a launch opens the last profile directly, accounting for profile PIN lock.
+    /// The first return after an external player skips the PIN as well as Choose Profile on Return.
+    static func allowsLastProfileAtLaunch(
+        remembers: Bool,
+        choosesOnReturn: Bool,
+        returnsFromExternalPlayer: Bool,
+        pinProtected: Bool
+    ) -> Bool {
+        opensLastProfileAtLaunch(
+            remembers: remembers,
+            choosesOnReturn: choosesOnReturn,
+            returnsFromExternalPlayer: returnsFromExternalPlayer
+        ) && (!pinProtected || returnsFromExternalPlayer)
+    }
+
+    /// Whether coming back from the background shows Who's Watching. Choose Profile on Return
+    /// asks, except on the first return after an external player. Otherwise, with Remember Last
+    /// Profile or after that external player, a profile without a PIN opens straight away and
+    /// one with a PIN also opens on the first return from an external player, when built-in
+    /// playback was open as Nuvio went to the background, or after less than `pinGracePeriod` away.
+    /// No active profile (nil) counts as one with a PIN and is still gated by `pinGracePeriod`.
+    static func asksAfterBackground(
+        remembers: Bool,
+        choosesOnReturn: Bool,
+        returnsFromExternalPlayer: Bool,
+        returnsToBuiltInPlayer: Bool = false,
+        pinProtected: Bool?,
+        awayFor: TimeInterval,
+        pinGracePeriod: TimeInterval
+    ) -> Bool {
+        if choosesOnReturn && !returnsFromExternalPlayer { return true }
+        guard remembers || choosesOnReturn else { return true }
+        guard let pinProtected else { return awayFor >= pinGracePeriod }
+        guard pinProtected else { return false }
+        if returnsFromExternalPlayer || returnsToBuiltInPlayer { return false }
+        return awayFor >= pinGracePeriod
+    }
+}
+
 private struct AccountSettingsView: View {
     let accentColor: Color
     let activeProfile: Profile?
@@ -2657,9 +4453,33 @@ private struct AccountSettingsView: View {
     let onPresentPin: (ProfilePinSheetMode) -> Void
 
     @AppStorage(SettingsKey.profileName) private var profileName = "Nuvio User"
-    @AppStorage(SettingsKey.profileAutoSelectLast, store: .standard) private var autoSelectLastProfile = true
+    // Without a standard value, the same fallback the app reads (`ProfileStartupSettings`).
+    @AppStorage(SettingsKey.profileAutoSelectLast, store: .standard)
+    private var autoSelectLastProfile = ProfileStartupSettings.remembersLastProfileFallback(in: ProfileSettings.current)
     @AppStorage(SettingsKey.profileRequireSelectionAfterBackground, store: .standard)
-    private var requireProfileSelectionAfterBackground = false
+    private var requireProfileSelectionAfterBackground = ProfileStartupSettings.choosesOnReturnFallback(in: ProfileSettings.current)
+
+    /// On only while Remember Last Profile applies. Turning it on turns Choose Profile on Return
+    /// off, which would otherwise override it.
+    private var remembersLastProfileBinding: Binding<Bool> {
+        Binding(
+            get: {
+                ProfileStartupSettings.showsRemembersLastProfile(
+                    remembers: autoSelectLastProfile,
+                    choosesOnReturn: requireProfileSelectionAfterBackground
+                )
+            },
+            set: { on in
+                let stored = ProfileStartupSettings.settingRemembersLastProfile(
+                    on, choosesOnReturn: requireProfileSelectionAfterBackground
+                )
+                autoSelectLastProfile = stored.remembers
+                if requireProfileSelectionAfterBackground != stored.choosesOnReturn {
+                    requireProfileSelectionAfterBackground = stored.choosesOnReturn
+                }
+            }
+        )
+    }
     @AppStorage(SettingsKey.accountSyncWatchState) private var syncWatchState = true
     @AppStorage(SettingsKey.iCloudSyncEnabled, store: .standard) private var iCloudSyncEnabled = false
     @ObservedObject private var iCloudSyncManager = ICloudSettingsSyncManager.shared
@@ -2667,6 +4487,7 @@ private struct AccountSettingsView: View {
     @State private var showingAvatarPicker = false
     @State private var showingBackgroundPicker = false
     @State private var confirmingSignOut = false
+    @State private var showingRecap = false
 
     private var accountStatusText: String {
         guard isAuthenticated else {
@@ -2803,7 +4624,7 @@ private struct AccountSettingsView: View {
                         "advanced_remember_last_profile_subtitle",
                         fallback: "Remember last selected profile at startup"
                     ),
-                    isOn: $autoSelectLastProfile,
+                    isOn: remembersLastProfileBinding,
                     accentColor: accentColor
                 )
 
@@ -2814,7 +4635,7 @@ private struct AccountSettingsView: View {
                     ),
                     subtitle: L10n.string(
                         "profile_select_on_return_subtitle",
-                        fallback: "Ask who's watching whenever Nuvio returns from the background"
+                        fallback: "Ask who's watching each time Nuvio opens or returns, instead of opening the last profile"
                     ),
                     isOn: $requireProfileSelectionAfterBackground,
                     accentColor: accentColor
@@ -2843,6 +4664,21 @@ private struct AccountSettingsView: View {
                     )
                 }
 
+                SettingsActionRow(
+                    title: String(
+                        format: L10n.string("recap_settings_title", fallback: "%d Watch Recap"),
+                        YearRecapBuilder.defaultTargetYear()
+                    ),
+                    subtitle: L10n.string(
+                        "recap_settings_subtitle",
+                        fallback: "Explore your top movies, series, and Live TV channels"
+                    ),
+                    value: L10n.string("action_open", fallback: "Open"),
+                    accentColor: accentColor
+                ) {
+                    showingRecap = true
+                }
+
                 SettingsToggleRow(
                     title: L10n.string(
                         "tvos_account_sync_watched",
@@ -2863,7 +4699,7 @@ private struct AccountSettingsView: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_account_icloud_sync_subtitle",
-                        fallback: "Sync themes, layout, player preferences, and integration keys across Apple TVs on this iCloud account"
+                        fallback: "Sync themes, layout, and player preferences across Apple TVs on this iCloud account"
                     ),
                     isOn: $iCloudSyncEnabled,
                     accentColor: accentColor
@@ -2985,6 +4821,11 @@ private struct AccountSettingsView: View {
         .onChange(of: iCloudSyncEnabled) { _, newValue in
             ICloudSettingsSyncManager.shared.isEnabled = newValue
         }
+        #if os(tvOS)
+        .fullScreenCover(isPresented: $showingRecap) {
+            YearRecapView(accentColor: accentColor, profileId: activeProfile?.id)
+        }
+        #endif
     }
 
     private var currentBackgroundLabel: String {
@@ -3177,7 +5018,7 @@ struct ProfilePinManagementView: View {
                 enteredPin = ""
             } else if pendingPin != completedPin {
                 enteredPin = ""
-                errorMessage = "PINs did not match. Try again."
+                errorMessage = L10n.string("profile_pin_mismatch_short", fallback: "PINs did not match. Try again.")
             } else {
                 savePin(completedPin, currentPin: nil)
             }
@@ -3196,7 +5037,7 @@ struct ProfilePinManagementView: View {
                 onDismiss()
             } else {
                 enteredPin = ""
-                errorMessage = "The PIN could not be saved. Check your connection and try again."
+                errorMessage = L10n.string("profile_pin_save_failed_network", fallback: "The PIN could not be saved. Check your connection and try again.")
             }
         }
     }
@@ -3207,7 +5048,7 @@ struct ProfilePinManagementView: View {
             guard await onVerify(currentPin) else {
                 isWorking = false
                 enteredPin = ""
-                errorMessage = "Incorrect PIN"
+                errorMessage = L10n.string("profile_pin_incorrect", fallback: "Incorrect PIN")
                 return
             }
 
@@ -3217,7 +5058,7 @@ struct ProfilePinManagementView: View {
                 onDismiss()
             } else {
                 enteredPin = ""
-                errorMessage = "PIN protection could not be turned off. Check your connection and try again."
+                errorMessage = L10n.string("profile_pin_disable_failed_network", fallback: "PIN protection could not be turned off. Check your connection and try again.")
             }
         }
     }
@@ -3290,13 +5131,15 @@ private struct AppearanceSettingsView: View {
     @AppStorage(SettingsKey.useTopNavigation) private var useTopNavigation = false
     @AppStorage(SettingsKey.useNuvioRail) private var useNuvioRail = false
     @AppStorage(SettingsKey.doubleBackToExit) private var doubleBackToExit = false
-    @AppStorage(SettingsKey.continueWatchingPerishAnimation) private var continueWatchingPerishAnimation = false
     // Kept on this Apple TV, outside profiles and sync (`NuvioBranding`).
+    @AppStorage(NuvioSeason.key, store: .standard) private var seasonalEffects = NuvioSeason.defaultEnabled
     @AppStorage(NuvioBranding.key, store: .standard) private var nuvioBranding = false
-    @AppStorage(NuvioBranding.appIconKey, store: .standard) private var appIcon = NuvioAppIcon.original.rawValue
+    @AppStorage(NuvioBranding.appIconKey, store: .standard) private var appIcon = NuvioAppIcon.classic.rawValue
     @AppStorage(SettingsKey.showWatchPartyTab) private var showWatchPartyTab = true
     @AppStorage(SettingsKey.nativeIPTVEnabled) private var nativeIPTVEnabled = false
     @AppStorage(SettingsKey.showLiveTVHomeRow) private var showLiveTVHomeRow = true
+    @AppStorage(SettingsKey.essentialModeEnabled) private var essentialModeEnabled = false
+    @State private var showingPhoneSetup = false
     @AppStorage(SettingsKey.customPosterURLPattern) private var customPosterURLPattern = ""
     @AppStorage(SettingsKey.customPosterEnabledScreens) private var customPosterEnabledScreens = "all"
     @State private var showingCustomPosterSettings = false
@@ -3308,12 +5151,17 @@ private struct AppearanceSettingsView: View {
     private var customPosterStatusSummary: String {
         let trimmedPattern = customPosterURLPattern.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPattern.isEmpty else {
-            return "Not configured"
+            return L10n.string("tvos_settings_not_configured", fallback: "Not configured")
         }
         let enabledScreens = CustomPosterScreen.fromStorageValue(customPosterEnabledScreens)
         let availableScreens = CustomPosterScreen.tvOSScreens
         let activeCount = availableScreens.filter { enabledScreens.contains($0) }.count
-        return "\(activeCount) of \(availableScreens.count) screens active"
+        return L10n.format(
+            "tvos_settings_custom_poster_screens_active",
+            fallback: "%d of %d screens active",
+            activeCount,
+            availableScreens.count
+        )
     }
 
     private var accentSwatches: [SettingsSwatch] {
@@ -3330,6 +5178,32 @@ private struct AppearanceSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
+            SettingsGroup(
+                title: L10n.string("settings_experience_mode_title", fallback: "Experience & Setup"),
+                subtitle: L10n.string("settings_experience_mode_subtitle", fallback: "Switch between streamlined and full settings, or configure from your phone")
+            ) {
+                SettingsToggleRow(
+                    title: L10n.string("settings_essential_mode_title", fallback: "Essential Mode"),
+                    subtitle: L10n.string("settings_essential_mode_subtitle", fallback: "Hide layout customization, plugins, detailed playback tuning, and advanced diagnostics."),
+                    isOn: $essentialModeEnabled,
+                    accentColor: accentColor
+                )
+                .settingsEntryAnchor()
+
+                SettingsActionRow(
+                    title: L10n.string("settings_phone_setup_title", fallback: "Set Up From Phone (QR)"),
+                    subtitle: L10n.string("settings_phone_setup_subtitle", fallback: "Back up or restore settings JSON and add Stremio add-ons from your phone."),
+                    value: "",
+                    accentColor: accentColor
+                ) {
+                    showingPhoneSetup = true
+                }
+            }
+            .sheet(isPresented: $showingPhoneSetup) {
+                PhoneSetupSheet(accentColor: accentColor)
+                    .modifier(ClearPresentationBackgroundIfAvailable())
+            }
+
             SettingsGroup(
                 title: L10n.string("settings_poster_card_style", fallback: "Card & Poster Style"),
                 subtitle: L10n.string(
@@ -3355,7 +5229,6 @@ private struct AppearanceSettingsView: View {
                     options: cardSizeOptions,
                     accentColor: accentColor
                 )
-                .settingsEntryAnchor()
                 .onAppear {
                     if CardSizeOption(rawValue: cardSize) == nil {
                         cardSize = CardSizeOption.from(rawValue: cardSize).rawValue
@@ -3390,9 +5263,12 @@ private struct AppearanceSettingsView: View {
             }
 
             SettingsFeatureSummaryCard(
-                featureName: "Custom Poster URL",
+                featureName: L10n.string("tvos_settings_custom_poster_url", fallback: "Custom Poster URL"),
                 status: customPosterStatusSummary,
-                actionSubtitle: "Paste a custom poster URL and choose which screens use it",
+                actionSubtitle: L10n.string(
+                    "tvos_settings_custom_poster_open_subtitle",
+                    fallback: "Paste a custom poster URL and choose which screens use it"
+                ),
                 accentColor: accentColor
             ) {
                 showingCustomPosterSettings = true
@@ -3460,10 +5336,10 @@ private struct AppearanceSettingsView: View {
             }
 
             SettingsGroup(
-                title: L10n.string("appearance_nuvio_android_tv_styling", fallback: "Nuvio Android TV Styling"),
+                title: L10n.string("tvos_appearance_styling", fallback: "Styling"),
                 subtitle: L10n.string(
-                    "appearance_nuvio_android_tv_styling_subtitle",
-                    fallback: "Android TV and desktop appearance options for navigation, animations, and layouts"
+                    "tvos_appearance_styling_subtitle",
+                    fallback: "The Nuvio look, the icon sidebar and the app's icon"
                 )
             ) {
                 SettingsToggleRow(
@@ -3479,39 +5355,32 @@ private struct AppearanceSettingsView: View {
                 .disabled(useTopNavigation)
 
                 SettingsToggleRow(
-                    title: L10n.string("appearance_cw_perish_animation", fallback: "Continue Watching Perish Animation"),
-                    subtitle: L10n.string(
-                        "appearance_cw_perish_animation_subtitle",
-                        fallback: "Dissolve a card into drifting particles when removing it from Continue Watching"
-                    ),
-                    isOn: $continueWatchingPerishAnimation,
-                    accentColor: accentColor
-                )
-
-                SettingsToggleRow(
                     title: L10n.string("tvos_settings_nuvio_branding", fallback: "Nuvio Branding"),
                     subtitle: L10n.string(
-                        "tvos_settings_nuvio_branding_subtitle",
-                        fallback: "The Nuvio app icon, launch banner, sign-in screen and profile loading screen, as on Android TV. Kept on this Apple TV."
+                        "tvos_settings_nuvio_branding_look_subtitle",
+                        fallback: "The Nuvio launch banner, sign-in screen and profile loading screen, as on Android TV. Kept on this Apple TV."
                     ),
                     isOn: $nuvioBranding,
                     accentColor: accentColor
                 )
-                .onChange(of: nuvioBranding) { _, _ in NuvioBranding.applyIcon() }
+
+                SettingsToggleRow(
+                    title: L10n.string("tvos_settings_seasonal_effects", fallback: "Seasonal Effects"),
+                    subtitle: L10n.string(
+                        "tvos_settings_seasonal_effects_subtitle",
+                        fallback: "A Christmas hat on the Nuvio logo and light snow on Home, from 1 December to 6 January. Kept on this Apple TV."
+                    ),
+                    isOn: $seasonalEffects,
+                    accentColor: accentColor
+                )
+                .onChange(of: seasonalEffects) { _, _ in NuvioBranding.applyIcon() }
 
                 SettingsAppIconRow(
                     selection: $appIcon,
                     accentColor: accentColor,
                     title: L10n.string("tvos_settings_app_icon", fallback: "App Icon"),
-                    subtitle: nuvioBranding
-                        ? (NuvioAppIcon(rawValue: appIcon) ?? .original).label
-                        : L10n.string(
-                            "tvos_settings_app_icon_branding_off",
-                            fallback: "Turn on Nuvio Branding to use one of the Nuvio icons"
-                        )
+                    subtitle: (NuvioAppIcon(rawValue: appIcon) ?? .classic).label
                 )
-                .disabled(!nuvioBranding)
-                .opacity(nuvioBranding ? 1 : 0.46)
                 .onChange(of: appIcon) { _, _ in NuvioBranding.applyIcon() }
             }
 
@@ -3652,10 +5521,14 @@ private struct AppearanceSettingsView: View {
             }
             ProfileSettings.notifySettingsChanged()
         }
+        .settingsSearchPage(.customPosters, isPresented: $showingCustomPosterSettings)
         .fullScreenCover(isPresented: $showingCustomPosterSettings) {
             SettingsFeatureSettingsSheet(
-                title: "Custom Poster URL",
-                subtitle: "Paste a custom poster URL template and choose where custom posters are applied"
+                title: L10n.string("tvos_settings_custom_poster_url", fallback: "Custom Poster URL"),
+                subtitle: L10n.string(
+                    "tvos_settings_custom_poster_sheet_subtitle",
+                    fallback: "Paste a custom poster URL template and choose where custom posters are applied"
+                )
             ) {
                 CustomPosterSettingsSection(
                     accentColor: accentColor,
@@ -3686,8 +5559,11 @@ private struct CustomPosterSettingsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             SettingsGroup(
-                title: "Poster URL",
-                subtitle: "Leave blank to use provider artwork. Supports {id}, {id_type}, {typed_id}, {type}, {shape}, and ID types ({imdb_id}, {tmdb_id}, {tvdb_id}, etc.)."
+                title: L10n.string("tvos_settings_poster_url_title", fallback: "Poster URL"),
+                subtitle: L10n.string(
+                    "tvos_settings_poster_url_subtitle",
+                    fallback: "Leave blank to use provider artwork. Supports {id}, {id_type}, {typed_id}, {type}, {shape}, and ID types ({imdb_id}, {tmdb_id}, {tvdb_id}, etc.)."
+                )
             ) {
                 CardStyleLivePreview(
                     customPosterURLPattern: customPosterURLPattern,
@@ -3698,8 +5574,11 @@ private struct CustomPosterSettingsSection: View {
                 .id(customPosterURLPattern)
 
                 SettingsTextFieldRow(
-                    title: "Custom Poster URL",
-                    subtitle: "Paste a custom poster URL template (e.g. RPDB, Top Posters, or Pictorium)",
+                    title: L10n.string("tvos_settings_custom_poster_url", fallback: "Custom Poster URL"),
+                    subtitle: L10n.string(
+                        "tvos_settings_custom_poster_template_subtitle",
+                        fallback: "Paste a custom poster URL template (e.g. RPDB, Top Posters, or Pictorium)"
+                    ),
                     placeholder: "https://example.com/poster?id={id}&id_type={id_type}&type={type}",
                     text: $customPosterURLDraft,
                     fieldWidth: 560,
@@ -3713,9 +5592,12 @@ private struct CustomPosterSettingsSection: View {
 
                 if hasConfiguredURL {
                     SettingsActionRow(
-                        title: "Clear Custom Poster URL",
-                        subtitle: "Remove the custom poster URL and return to provider artwork",
-                        value: "Clear",
+                        title: L10n.string("tvos_settings_clear_custom_poster_url", fallback: "Clear Custom Poster URL"),
+                        subtitle: L10n.string(
+                            "tvos_settings_clear_custom_poster_url_subtitle",
+                            fallback: "Remove the custom poster URL and return to provider artwork"
+                        ),
+                        value: L10n.string("action_clear", fallback: "Clear"),
                         accentColor: accentColor
                     ) {
                         customPosterURLDraft = ""
@@ -3725,13 +5607,20 @@ private struct CustomPosterSettingsSection: View {
             }
 
             SettingsGroup(
-                title: "Where to Apply",
-                subtitle: "Choose which screens use custom poster artwork"
+                title: L10n.string("tvos_settings_where_to_apply", fallback: "Where to Apply"),
+                subtitle: L10n.string(
+                    "tvos_settings_where_to_apply_subtitle",
+                    fallback: "Choose which screens use custom poster artwork"
+                )
             ) {
                 ForEach(CustomPosterScreen.tvOSScreens) { screen in
                     SettingsToggleRow(
-                        title: "Apply to \(screen.title)",
-                        subtitle: "Use custom poster artwork on \(screen.title.lowercased()) cards.",
+                        title: L10n.format("tvos_settings_apply_to_screen", fallback: "Apply to %@", screen.title),
+                        subtitle: L10n.format(
+                            "tvos_settings_apply_to_screen_subtitle",
+                            fallback: "Use custom poster artwork on %@ cards.",
+                            screen.title.lowercased()
+                        ),
                         isOn: customPosterScreenBinding(for: screen),
                         accentColor: accentColor
                     )
@@ -4543,6 +6432,7 @@ private struct StreamListStyleEditor: View {
     @AppStorage(SettingsKey.streamListHideTitle) private var hideTitle = false
     @AppStorage(SettingsKey.streamListHideDescription) private var hideDescription = false
     @AppStorage(SettingsKey.streamListSymbolIcons) private var symbolIcons = false
+    @AppStorage(SettingsKey.streamListFilterCounts) private var filterCounts = true
 
     @State private var streamBadgeSettingsRevision = 0
     @State private var showingBadgeManager = false
@@ -4557,6 +6447,7 @@ private struct StreamListStyleEditor: View {
             hideTitle: hideTitle,
             hideDescription: hideDescription,
             symbolIcons: symbolIcons,
+            showFilterCounts: filterCounts,
             titleSize: titleSize,
             titleWeight: titleWeight,
             detailSize: detailSize, badgeSize: badgeSize, logoSize: logoSize,
@@ -4595,7 +6486,7 @@ private struct StreamListStyleEditor: View {
                             .font(.system(size: 20, weight: .semibold))
                             .foregroundColor(.white.opacity(0.55))
                         StreamListPreview(style: style, showAddonLogo: showAddonLogo, width: previewWidth)
-                            .id("\(streamBadgeSettingsRevision)_\(showAddonLogo)_\(hideAddonName)_\(hideTitle)_\(hideDescription)_\(hideFileSize)_\(titleSize)_\(titleWeight)_\(nuvioBadges)_\(symbolIcons)")
+                            .id("\(streamBadgeSettingsRevision)_\(showAddonLogo)_\(hideAddonName)_\(hideTitle)_\(hideDescription)_\(hideFileSize)_\(titleSize)_\(titleWeight)_\(nuvioBadges)_\(symbolIcons)_\(filterCounts)")
                     }
                     .padding(.top, 110)
                 }
@@ -4606,6 +6497,7 @@ private struct StreamListStyleEditor: View {
         .onReceive(NotificationCenter.default.publisher(for: StreamBadgeSettingsStore.changedNotification).receive(on: RunLoop.main)) { _ in
             streamBadgeSettingsRevision &+= 1
         }
+        .settingsSearchPage(.streamBadges, isPresented: $showingBadgeManager)
         .fullScreenCover(isPresented: $showingBadgeManager) {
             StreamBadgeManager(accentColor: accentColor)
                 .defaultAppStorage(ProfileSettings.current)
@@ -4724,7 +6616,7 @@ private struct StreamListStyleEditor: View {
 
         SettingsToggleRow(
             title: L10n.string("tvos_settings_stream_list_hide_title", fallback: "Hide Stream Title"),
-            subtitle: L10n.string("tvos_settings_stream_list_hide_title_subtitle", fallback: "Hide the stream title when details are shown"),
+            subtitle: L10n.string("tvos_settings_stream_list_hide_title_subtitle", fallback: "Hide the stream title when details or badges are shown"),
             isOn: $hideTitle,
             accentColor: accentColor
         )
@@ -4740,6 +6632,13 @@ private struct StreamListStyleEditor: View {
             title: L10n.string("tvos_settings_stream_list_symbol_icons", fallback: "Symbols Instead of Emoji"),
             subtitle: L10n.string("tvos_settings_stream_list_symbol_icons_subtitle", fallback: "Show system symbols in place of the emoji add-ons put in stream details"),
             isOn: $symbolIcons,
+            accentColor: accentColor
+        )
+
+        SettingsToggleRow(
+            title: L10n.string("tvos_settings_stream_list_filter_counts", fallback: "Show Result Counts"),
+            subtitle: L10n.string("tvos_settings_stream_list_filter_counts_subtitle", fallback: "Show how many streams each add-on returned in the filters, e.g. Torrentio (393)"),
+            isOn: $filterCounts,
             accentColor: accentColor
         )
 
@@ -4820,6 +6719,7 @@ private struct StreamListStyleEditor: View {
         hideTitle = false
         hideDescription = false
         symbolIcons = false
+        filterCounts = true
     }
 }
 
@@ -5863,8 +7763,11 @@ private struct LayoutDiscoverySettingsView: View {
     @AppStorage(SettingsKey.searchStyle) private var searchStyle = "Netflix"
     @AppStorage(SettingsKey.preferAddonArtworkInSearch) private var preferAddonArtworkInSearch = true
     @AppStorage(SettingsKey.continueWatchingVisible) private var continueWatchingVisible = true
+    @AppStorage(SettingsKey.continueWatchingPerishAnimation) private var continueWatchingPerishAnimation = false
     @AppStorage(SettingsKey.continueWatchingLandscape) private var continueWatchingLandscape = false
     @AppStorage(SettingsKey.continueWatchingSort) private var continueWatchingSort = "Default"
+    @AppStorage(SettingsKey.continueWatchingSelectAction) private var continueWatchingSelectAction =
+        ContinueWatchingSelectAction.defaultAction.rawValue
     @AppStorage(SettingsKey.upNextFromFurthestEpisode) private var upNextFromFurthestEpisode = true
     @AppStorage(SettingsKey.showUnairedNextUp) private var showUnairedNextUp = true
     @AppStorage(SettingsKey.continueWatchingEpisodeRatings) private var continueWatchingEpisodeRatings = AddonRatingsService.defaultEpisodeRatingsOption
@@ -5875,6 +7778,7 @@ private struct LayoutDiscoverySettingsView: View {
     @AppStorage(SettingsKey.revealNextEpisodeSpoilers) private var revealNextEpisodeSpoilers = false
     @AppStorage(SettingsKey.homeCalendarToday) private var homeCalendarToday = true
     @AppStorage(SettingsKey.showLiveTVHomeRow) private var showLiveTVHomeRow = true
+    @AppStorage(SettingsKey.essentialModeEnabled) private var essentialModeEnabled = false
     @AppStorage(SettingsKey.hideUnreleased) private var hideUnreleased = false
     @AppStorage(SettingsKey.showFullDates) private var showFullDates = true
     @AppStorage(SettingsKey.focusedPosterBackdropEnabled) private var focusedPosterBackdropEnabled = true
@@ -5887,7 +7791,7 @@ private struct LayoutDiscoverySettingsView: View {
     @State private var showingCollectionsSettings = false
     @State private var showingDetailsSectionsSettings = false
     @State private var showingStreamListEditor = false
-    @State private var streamListSummary = StreamListStyle.current().summary
+    @State private var streamListSummary = StreamListStyle.current().localizedSummary
     @State private var homeCatalogSummaryCount = 0
     @State private var collectionsSummaryCount = 0
     @State private var detailsSectionsActiveCount = TVDetailsSectionOrder.activeSectionCount()
@@ -5966,8 +7870,11 @@ private struct LayoutDiscoverySettingsView: View {
                         value: $gridRows,
                         range: TVHomeGridLayout.minRows...TVHomeGridLayout.maxRows,
                         step: 1,
-                        suffix: gridRows == 1 ? " row" : " rows",
-                        accentColor: accentColor
+                        suffix: "",
+                        accentColor: accentColor,
+                        displayValue: gridRows == 1
+                            ? L10n.string("tvos_layout_grid_row_one", fallback: "1 row")
+                            : L10n.format("tvos_layout_grid_rows_other", fallback: "%d rows", gridRows)
                     )
                     .transition(.opacity.combined(with: .move(edge: .top)))
 
@@ -5983,11 +7890,11 @@ private struct LayoutDiscoverySettingsView: View {
                         value: $gridItemsPerRow,
                         range: TVHomeGridLayout.minItemsPerRow...TVHomeGridLayout.seeAllItemsPerRow,
                         step: 1,
-                        suffix: " items",
+                        suffix: "",
                         accentColor: accentColor,
                         displayValue: TVHomeGridLayout.showsAllItems(itemsPerRow: gridItemsPerRow)
                             ? L10n.string("action_see_all", fallback: "See All")
-                            : "\(gridItemsPerRow) items"
+                            : L10n.format("tvos_layout_grid_items_other", fallback: "%d items", gridItemsPerRow)
                     )
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -6074,6 +7981,7 @@ private struct LayoutDiscoverySettingsView: View {
 
             }
 
+            if !essentialModeEnabled {
             SettingsGroup(
                 title: L10n.string("tvos_settings_focused_poster", fallback: "Focused Poster"),
                 subtitle: L10n.string(
@@ -6115,7 +8023,9 @@ private struct LayoutDiscoverySettingsView: View {
 
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("tvos_settings_home_catalogs", fallback: "Home Catalogs"),
-                status: settingsCountSummary(homeCatalogSummaryCount, singular: "catalog row", plural: "catalog rows"),
+                status: homeCatalogSummaryCount == 1
+                    ? L10n.string("tvos_settings_home_catalog_rows_one", fallback: "1 catalog row")
+                    : L10n.format("tvos_settings_home_catalog_rows_other", fallback: "%d catalog rows", homeCatalogSummaryCount),
                 actionSubtitle: L10n.string("tvos_settings_home_catalogs_open_subtitle", fallback: "Reorder, refresh, and manage Home catalog rows"),
                 accentColor: accentColor
             ) {
@@ -6124,7 +8034,9 @@ private struct LayoutDiscoverySettingsView: View {
 
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("tmdb_collections_title", fallback: "Collections"),
-                status: settingsCountSummary(collectionsSummaryCount, singular: "collection", plural: "collections"),
+                status: collectionsSummaryCount == 1
+                    ? L10n.string("tvos_settings_collections_count_one", fallback: "1 collection")
+                    : L10n.format("tvos_settings_collections_count_other", fallback: "%d collections", collectionsSummaryCount),
                 actionSubtitle: L10n.string("tvos_settings_collections_open_subtitle", fallback: "Create, organize, import, and export collections"),
                 accentColor: accentColor
             ) {
@@ -6190,6 +8102,17 @@ private struct LayoutDiscoverySettingsView: View {
                     NotificationCenter.default.post(name: ContinueWatchingStore.changedNotification, object: nil)
                 }
 
+                SettingsOptionRow(
+                    title: L10n.string("layout_cw_click_action", fallback: "On Select"),
+                    subtitle: ContinueWatchingSelectAction.stored(continueWatchingSelectAction).localizedDescription,
+                    selection: $continueWatchingSelectAction,
+                    options: ContinueWatchingSelectAction.allCases.map(\.rawValue),
+                    accentColor: accentColor,
+                    optionLabel: { ContinueWatchingSelectAction.stored($0).localizedTitle }
+                )
+                .opacity(continueWatchingVisible ? 1 : 0.46)
+                .disabled(!continueWatchingVisible)
+
                 SettingsToggleRow(
                     title: L10n.string(
                         "tvos_layout_up_next_furthest",
@@ -6246,6 +8169,18 @@ private struct LayoutDiscoverySettingsView: View {
                         fallback: "Blur episode thumbnails in Continue Watching for episodes you haven't started yet"
                     ),
                     isOn: $continueWatchingBlurNextUp,
+                    accentColor: accentColor
+                )
+                .opacity(continueWatchingVisible ? 1 : 0.46)
+                .disabled(!continueWatchingVisible)
+
+                SettingsToggleRow(
+                    title: L10n.string("layout_dissolve_removed_cards", fallback: "Dissolve Removed Cards"),
+                    subtitle: L10n.string(
+                        "appearance_cw_perish_animation_subtitle",
+                        fallback: "Dissolve a card into drifting particles when removing it from Continue Watching"
+                    ),
+                    isOn: $continueWatchingPerishAnimation,
                     accentColor: accentColor
                 )
                 .opacity(continueWatchingVisible ? 1 : 0.46)
@@ -6428,7 +8363,12 @@ private struct LayoutDiscoverySettingsView: View {
 
                 SettingsFeatureSummaryCard(
                     featureName: L10n.string("tvos_settings_details_sections", fallback: "Details Sections"),
-                    status: "\(detailsSectionsActiveCount) of \(TVDetailsSection.allCases.count) active",
+                    status: L10n.format(
+                        "tvos_settings_details_sections_active",
+                        fallback: "%d of %d active",
+                        detailsSectionsActiveCount,
+                        TVDetailsSection.allCases.count
+                    ),
                     actionSubtitle: L10n.string("tvos_settings_details_sections_subtitle", fallback: "Reorder and toggle Cast, More Like This, Episodes, etc."),
                     accentColor: accentColor
                 ) {
@@ -6509,6 +8449,7 @@ private struct LayoutDiscoverySettingsView: View {
             }
 
             TopShelfSettingsGroup(accentColor: accentColor)
+            }
         }
         .onAppear(perform: refreshSummaryCounts)
         .onReceive(NotificationCenter.default.publisher(for: NuvioSyncManager.addonOrderChangedNotification).receive(on: RunLoop.main)) { _ in
@@ -6530,6 +8471,7 @@ private struct LayoutDiscoverySettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: TVDetailsSectionOrder.changedNotification).receive(on: RunLoop.main)) { _ in
             refreshDetailsSectionsSummary()
         }
+        .settingsSearchPage(.homeCatalogOrder, isPresented: $showingHomeCatalogOrderSettings)
         .fullScreenCover(isPresented: $showingHomeCatalogOrderSettings, onDismiss: refreshHomeCatalogSummaryCount) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_settings_home_catalogs", fallback: "Home Catalogs"),
@@ -6540,6 +8482,7 @@ private struct LayoutDiscoverySettingsView: View {
             )
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.collections, isPresented: $showingCollectionsSettings)
         .fullScreenCover(isPresented: $showingCollectionsSettings, onDismiss: refreshCollectionsSummaryCount) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tmdb_collections_title", fallback: "Collections"),
@@ -6549,6 +8492,7 @@ private struct LayoutDiscoverySettingsView: View {
             }
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.detailsSections, isPresented: $showingDetailsSectionsSettings)
         .fullScreenCover(isPresented: $showingDetailsSectionsSettings, onDismiss: refreshDetailsSectionsSummary) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_settings_details_sections", fallback: "Details Sections"),
@@ -6558,8 +8502,9 @@ private struct LayoutDiscoverySettingsView: View {
             }
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.streamList, isPresented: $showingStreamListEditor)
         .fullScreenCover(isPresented: $showingStreamListEditor, onDismiss: {
-            streamListSummary = StreamListStyle.current().summary
+            streamListSummary = StreamListStyle.current().localizedSummary
         }) {
             StreamListStyleEditor(accentColor: accentColor)
         }
@@ -6569,7 +8514,7 @@ private struct LayoutDiscoverySettingsView: View {
         refreshHomeCatalogSummaryCount()
         refreshCollectionsSummaryCount()
         refreshDetailsSectionsSummary()
-        streamListSummary = StreamListStyle.current().summary
+        streamListSummary = StreamListStyle.current().localizedSummary
     }
 
     private func refreshDetailsSectionsSummary() {
@@ -7034,6 +8979,7 @@ private struct TopShelfChipButton: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($focused)
+        .settingsSearchAnchor(title: title, focus: $focused)
         .focusEffectDisabledIfAvailable()
         .scaleEffect(focused ? 1.05 : 1)
         .animation(.easeOut(duration: 0.12), value: focused)
@@ -7077,7 +9023,26 @@ private func layoutVisibleHomeCatalogRows() -> [TVHomeCatalogOrder.SnapshotRow] 
             CinemetaCatalogRepository.normalizedManifestURL(from: $0.url)
         }
     )
-    let sourceRows = rows.filter { row in
+    let plexCollections = PlexCollectionStore.loadCollections(in: ProfileSettings.current)
+    let plexCollectionsBySectionID = Dictionary(uniqueKeysWithValues: plexCollections.map { ($0.homeSectionID, $0) })
+    let serverNamesByID = Dictionary(uniqueKeysWithValues: PlexServerStore.loadServers(in: ProfileSettings.current).map { ($0.id, $0.displayName) })
+
+    let sourceRows = rows.compactMap { row -> TVHomeCatalogOrder.SnapshotRow? in
+        if row.id.hasPrefix(TVHomeSection.plexCollectionIdPrefix) {
+            guard let config = plexCollectionsBySectionID[row.id] else { return nil }
+            return TVHomeCatalogOrder.SnapshotRow(
+                id: row.id,
+                title: config.displayTitle,
+                addonName: PlexCollectionStore.addonDisplayName(serverName: serverNamesByID[config.serverID]),
+                addonId: row.addonId,
+                contentType: row.contentType,
+                catalogId: row.catalogId,
+                manifestURL: row.manifestURL,
+                manifestShowInHome: row.manifestShowInHome,
+                settingsKey: row.settingsKey ?? config.homeSectionID,
+                posterShape: row.posterShape
+            )
+        }
         // Snapshots intentionally retain rows across Home reloads. A removed
         // add-on must not remain selectable just because its snapshot survives.
         // Use installed preferences, not network results or enabled-only URLs.
@@ -7085,39 +9050,52 @@ private func layoutVisibleHomeCatalogRows() -> [TVHomeCatalogOrder.SnapshotRow] 
            let rawURL = row.manifestURL,
            let manifestURL = CinemetaCatalogRepository.normalizedManifestURL(from: rawURL),
            !installedManifestURLs.contains(manifestURL) {
-            return false
+            return nil
         }
-        if deletedKeys.contains(row.id) { return false }
-        if let sk = row.settingsKey, deletedKeys.contains(sk) { return false }
-        if deletedKeys.contains(TVHomeCatalogOrder.sectionOrderKey(row.id)) { return false }
+        if deletedKeys.contains(row.id) { return nil }
+        if let sk = row.settingsKey, deletedKeys.contains(sk) { return nil }
+        if deletedKeys.contains(TVHomeCatalogOrder.sectionOrderKey(row.id)) { return nil }
         if let addonId = row.addonId, disabledAddonIDs.contains(addonId) {
-            return false
+            return nil
         }
         if let addonName = row.addonName,
            disabledAddonNames.contains(TVHomeCatalogOrder.normalizedAddonSourceName(addonName)) {
-            return false
+            return nil
         }
         if !isCinemetaActive {
-            if row.addonId == CinemetaCatalogRepository.cinemetaAddonId { return false }
-            if row.settingsKey?.hasPrefix(cinemetaPrefix) == true { return false }
-            if ["movie_top", "series_top", "movie_rating", "series_rating"].contains(row.id) { return false }
+            if row.addonId == CinemetaCatalogRepository.cinemetaAddonId { return nil }
+            if row.settingsKey?.hasPrefix(cinemetaPrefix) == true { return nil }
+            if ["movie_top", "series_top", "movie_rating", "series_rating"].contains(row.id) { return nil }
         }
         let isSimklPlanActive = SimklSettingsStore.isPlanToWatchHomeCatalogsEnabled
             && SimklRuntimeSession.authenticatedState() != nil
         if !isSimklPlanActive {
-            if row.addonId == "simkl" { return false }
-            if row.settingsKey?.hasPrefix("simkl_") == true { return false }
-            if ["addon_simkl_movie_plantowatch", "addon_simkl_series_plantowatch", "simkl_plantowatch_movie", "simkl_plantowatch_series"].contains(row.id) { return false }
+            if row.addonId == "simkl" { return nil }
+            if row.settingsKey?.hasPrefix("simkl_") == true { return nil }
+            if ["addon_simkl_movie_plantowatch", "addon_simkl_series_plantowatch", "simkl_plantowatch_movie", "simkl_plantowatch_series"].contains(row.id) { return nil }
         }
         if row.addonId == AniListService.addonID || row.settingsKey?.hasPrefix(AniListService.addonID + "_") == true {
             // Only the catalogs chosen in AniList Catalogs and MAL Catalogs.
             let catalogID = AniListSettings.homeCatalogID(rowID: row.id, catalogId: row.catalogId)
-            if !AniListSettings.showsHomeRow(catalogId: catalogID) { return false }
+            if !AniListSettings.showsHomeRow(catalogId: catalogID) { return nil }
         }
-        return true
+        return row
     }
 
     var merged = sourceRows
+    if !plexCollections.isEmpty {
+        let existingIDs = Set(merged.map(\.id))
+        for config in plexCollections where !existingIDs.contains(config.homeSectionID) {
+            merged.append(
+                TVHomeCatalogOrder.SnapshotRow(
+                    id: config.homeSectionID,
+                    title: config.displayTitle,
+                    addonName: PlexCollectionStore.addonDisplayName(serverName: serverNamesByID[config.serverID]),
+                    settingsKey: config.homeSectionID
+                )
+            )
+        }
+    }
     if isCinemetaActive {
         // Home normally records these rows after its catalog request completes.
         // Restore their metadata here too, so enabling Cinemeta updates Layout
@@ -7357,8 +9335,11 @@ private struct IntegrationSettingsView: View {
     @State private var showingMdbListOptions = false
     @State private var showingAISubtitleOptions = false
     @State private var showingSurpriseMeOptions = false
+    @State private var showingSettingsAssistant = false
     @State private var showingTrackingAddons = false
     @AppStorage(SettingsKey.showSurpriseMeTab) private var showSurpriseMeTab = false
+    @AppStorage(SettingsKey.essentialModeEnabled) private var essentialModeEnabled = false
+    @AppStorage(SettingsKey.settingsAssistantProvider) private var settingsAssistantProvider = SurpriseMeAIProvider.off.rawValue
     @State private var showingP2PConsent = false
     @State private var showingAddonsSettings = false
     @State private var showingPluginsSettings = false
@@ -7461,10 +9442,13 @@ private struct IntegrationSettingsView: View {
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 22) {
+        // Lazy, but whole when a search goes to a row far down (Usenet, Simkl, …).
+        SettingsSearchStack(category: .integrations, spacing: 22) {
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("tvos_settings_add_ons", fallback: "Add-ons"),
-                status: settingsCountSummary(addonSummaryCount, singular: "add-on configured", plural: "add-ons configured"),
+                status: addonSummaryCount == 1
+                    ? L10n.string("tvos_settings_addons_configured_one", fallback: "1 add-on configured")
+                    : L10n.format("tvos_settings_addons_configured_other", fallback: "%d add-ons configured", addonSummaryCount),
                 actionSubtitle: L10n.string("tvos_settings_addons_open_subtitle", fallback: "Manage Stremio-compatible catalogs, streams, and subtitles"),
                 accentColor: accentColor,
                 isEntryAnchor: true
@@ -7472,18 +9456,22 @@ private struct IntegrationSettingsView: View {
                 showingAddonsSettings = true
             }
 
-            SettingsFeatureSummaryCard(
-                featureName: L10n.string("tvos_settings_plugins", fallback: "Plugins"),
-                status: settingsCountSummary(pluginSummaryCount, singular: "repository added", plural: "repositories added"),
-                actionSubtitle: L10n.string(
-                    "tvos_settings_plugins_open_subtitle",
-                    fallback: "JavaScript providers that run on this Apple TV, added from a manifest link"
-                ),
-                accentColor: accentColor
-            ) {
-                showingPluginsSettings = true
+            if !essentialModeEnabled {
+                SettingsFeatureSummaryCard(
+                    featureName: L10n.string("tvos_settings_plugins", fallback: "Plugins"),
+                    status: pluginSummaryCount == 1
+                        ? L10n.string("tvos_settings_repositories_added_one", fallback: "1 repository added")
+                        : L10n.format("tvos_settings_repositories_added_other", fallback: "%d repositories added", pluginSummaryCount),
+                    actionSubtitle: L10n.string(
+                        "tvos_settings_plugins_open_subtitle",
+                        fallback: "JavaScript providers that run on this Apple TV, added from a manifest link"
+                    ),
+                    accentColor: accentColor
+                ) {
+                    showingPluginsSettings = true
+                }
+                .onAppear { pluginSummaryCount = PluginStore.shared.repositories.count }
             }
-            .onAppear { pluginSummaryCount = PluginStore.shared.repositories.count }
 
             // The original AIOStreams running inside Nuvio (AIOStreamsHost).
             AIOStreamsHostSummaryCard(accentColor: accentColor)
@@ -7589,12 +9577,13 @@ private struct IntegrationSettingsView: View {
             ) {
                 SettingsTextFieldRow(
                     title: L10n.string("tvos_settings_simkl_client_id_title", fallback: "Simkl Client ID"),
-                    subtitle: L10n.string("tvos_settings_simkl_client_id_subtitle", fallback: "Create an API app at simkl.com/settings/developer — stored only on this Apple TV"),
+                    subtitle: L10n.string("tvos_settings_simkl_client_id_subtitle", fallback: "Create an API app at simkl.com/settings/developer — syncs with your Nuvio account"),
                     placeholder: L10n.string("debrid_not_set", fallback: "Not set"),
                     text: $simklClientIDDraft,
                     onCommit: {
                         simklClientID = simklClientIDDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                         simklViewModel.credentialsDidChange()
+                        NuvioSyncManager.current?.pushProviderCredential(.simklClientID)
                     }
                 )
 
@@ -7626,18 +9615,18 @@ private struct IntegrationSettingsView: View {
 
             SettingsGroup(
                 title: "WeTrakr",
-                subtitle: "Track movies, TV shows and anime with watch history and scrobbling"
+                subtitle: L10n.string("tvos_integrations_wetrakr_subtitle", fallback: "Track movies, TV shows and anime with watch history and scrobbling")
             ) {
                 SettingsTextFieldRow(
                     title: WeTrakrConfig.defaultClientID.isEmpty
-                        ? "WeTrakr Client ID"
-                        : "WeTrakr Client ID (Optional)",
+                        ? L10n.string("tvos_settings_wetrakr_client_id", fallback: "WeTrakr Client ID")
+                        : L10n.string("tvos_settings_wetrakr_client_id_optional", fallback: "WeTrakr Client ID (Optional)"),
                     subtitle: WeTrakrConfig.defaultClientID.isEmpty
-                        ? "Your app key from WeTrakr Settings API — stored only on this Apple TV"
-                        : "Leave blank to use Nuvio's built-in key, or enter a custom key — stored only on this Apple TV",
+                        ? L10n.string("tvos_settings_wetrakr_client_id_required_subtitle", fallback: "Your app key from WeTrakr Settings API — stored only on this Apple TV")
+                        : L10n.string("tvos_settings_wetrakr_client_id_optional_subtitle", fallback: "Leave blank to use Nuvio's built-in key, or enter a custom key — stored only on this Apple TV"),
                     placeholder: WeTrakrConfig.defaultClientID.isEmpty
                         ? L10n.string("debrid_not_set", fallback: "Not set")
-                        : "Using built-in key",
+                        : L10n.string("tvos_settings_using_builtin_key", fallback: "Using built-in key"),
                     text: $wetrakrClientIDDraft,
                     onCommit: {
                         wetrakrClientID = wetrakrClientIDDraft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -7645,7 +9634,7 @@ private struct IntegrationSettingsView: View {
                     }
                 )
 
-                SettingsInfoRow(title: "WeTrakr Activation URL", value: WeTrakrConfig.activationURL)
+                SettingsInfoRow(title: L10n.string("tvos_settings_wetrakr_activation_url", fallback: "WeTrakr Activation URL"), value: WeTrakrConfig.activationURL)
 
                 WeTrakrConnectionSettingsCard(
                     viewModel: wetrakrViewModel,
@@ -7664,8 +9653,8 @@ private struct IntegrationSettingsView: View {
                 )
             ) {
                 SettingsTextFieldRow(
-                    title: "Trakt Client ID",
-                    subtitle: "Create an API app at trakt.tv/oauth/applications",
+                    title: L10n.string("tvos_settings_trakt_client_id", fallback: "Trakt Client ID"),
+                    subtitle: L10n.string("tvos_settings_trakt_client_id_subtitle", fallback: "Create an API app at trakt.tv/oauth/applications — syncs with your Nuvio account"),
                     placeholder: L10n.string("debrid_not_set", fallback: "Not set"),
                     text: $traktClientIDDraft,
                     onCommit: {
@@ -7674,11 +9663,12 @@ private struct IntegrationSettingsView: View {
                         traktClientID = trimmed
                         TraktConfig.setClientID(trimmed, in: profileStore)
                         traktViewModel.credentialsDidChange()
+                        NuvioSyncManager.current?.pushProviderCredentials([.traktClientID, .traktRedirectURI])
                     }
                 )
 
                 SettingsTextFieldRow(
-                    title: "Trakt Client Secret (optional)",
+                    title: L10n.string("tvos_settings_trakt_client_secret_optional", fallback: "Trakt Client Secret (optional)"),
                     subtitle: L10n.string(
                         "tvos_settings_trakt_secret_optional",
                         fallback: "Leave blank for new (PKCE) Trakt apps — only legacy apps still use a secret"
@@ -7691,16 +9681,20 @@ private struct IntegrationSettingsView: View {
                         traktClientSecret = trimmed
                         TraktConfig.setClientSecret(trimmed, in: profileStore)
                         traktViewModel.credentialsDidChange()
+                        NuvioSyncManager.current?.pushProviderCredential(.traktClientSecret)
                     }
                 )
 
                 SettingsTextFieldRow(
-                    title: "Trakt Redirect URI",
-                    subtitle: "Must exactly match this app's registered Trakt redirect URI; used when refreshing tokens",
+                    title: L10n.string("tvos_settings_trakt_redirect_uri", fallback: "Trakt Redirect URI"),
+                    subtitle: L10n.string("tvos_settings_trakt_redirect_uri_subtitle", fallback: "Must exactly match this app's registered Trakt redirect URI; used when refreshing tokens"),
                     placeholder: TraktConfig.defaultRedirectURI,
                     text: $traktRedirectURIDraft,
                     fieldWidth: 460,
-                    onCommit: commitTraktRedirectURI
+                    onCommit: {
+                        commitTraktRedirectURI()
+                        NuvioSyncManager.current?.pushProviderCredential(.traktRedirectURI)
+                    }
                 )
 
                 TraktConnectionSettingsCard(
@@ -7763,6 +9757,25 @@ private struct IntegrationSettingsView: View {
                     accentColor: accentColor
                 ) {
                     showingAISubtitleOptions = true
+                }
+            }
+
+            SettingsGroup(
+                title: L10n.string("settings_assistant_title", fallback: "Settings Assistant"),
+                subtitle: L10n.string("settings_assistant_integration_subtitle", fallback: "Ask how to set something up, right in the Settings search")
+            ) {
+                SettingsActionRow(
+                    title: L10n.string("settings_assistant_title", fallback: "Settings Assistant"),
+                    subtitle: L10n.string(
+                        "settings_assistant_action_subtitle",
+                        fallback: "An AI with your own key answers from Nuvio's settings and guides, and finds the settings for you"
+                    ),
+                    value: settingsAssistantProvider != SurpriseMeAIProvider.off.rawValue
+                        ? L10n.string("tvos_common_on", fallback: "On")
+                        : L10n.string("settings_open", fallback: "Open"),
+                    accentColor: accentColor
+                ) {
+                    showingSettingsAssistant = true
                 }
             }
 
@@ -7858,8 +9871,8 @@ private struct IntegrationSettingsView: View {
                 SettingsActionRow(
                     title: L10n.string("tvos_settings_premiumize", fallback: "Premiumize"),
                     subtitle: PremiumizeOAuthConfiguration.isDeviceOAuthConfigured
-                        ? "Link with QR when a client ID is configured"
-                        : "Paste API key from premiumize.me/account",
+                        ? L10n.string("tvos_settings_premiumize_qr_configured", fallback: "Link with QR when a client ID is configured")
+                        : L10n.string("tvos_settings_premiumize_paste_key", fallback: "Paste API key from premiumize.me/account"),
                     value: isConnected(.premiumize) ? L10n.string("debrid_connected", fallback: "Connected") : L10n.string("debrid_not_set", fallback: "Not set"),
                     accentColor: accentColor
                 ) {
@@ -7909,9 +9922,9 @@ private struct IntegrationSettingsView: View {
                 }
             }
 
-            SMBSettingsSection(accentColor: accentColor)
-
             UsenetSettingsSection(accentColor: accentColor)
+
+            SMBSettingsSection(accentColor: accentColor)
 
             JellyfinSettingsSection(serverKind: .jellyfin, accentColor: accentColor)
             JellyfinSettingsSection(serverKind: .emby, accentColor: accentColor)
@@ -7944,6 +9957,10 @@ private struct IntegrationSettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: ProfileSettings.settingsChangedNotification).receive(on: RunLoop.main)) { _ in
             refreshDebridCredentials()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProviderCredentialStore.changedNotification).receive(on: RunLoop.main)) { _ in
+            refreshDebridCredentials()
+            refreshTrackerCredentials()
         }
         .alert(
             L10n.string("tvos_settings_p2p_consent_title", fallback: "P2P Torrent Streaming"),
@@ -7987,6 +10004,7 @@ private struct IntegrationSettingsView: View {
         }) {
             TraktDeviceLoginSheet(viewModel: traktViewModel, accentColor: accentColor)
         }
+        .settingsSearchPage(.trakt, isPresented: $showingTraktSettings, available: traktViewModel.mode == .connected)
         .sheet(isPresented: $showingTraktSettings) {
             TraktConnectedSettingsSheet(
                 viewModel: traktViewModel,
@@ -8002,6 +10020,7 @@ private struct IntegrationSettingsView: View {
         }) {
             SimklPINLoginSheet(viewModel: simklViewModel, accentColor: accentColor)
         }
+        .settingsSearchPage(.simkl, isPresented: $showingSimklSettings, available: simklViewModel.mode == .connected)
         .sheet(isPresented: $showingSimklSettings) {
             SimklConnectedSettingsSheet(
                 viewModel: simklViewModel,
@@ -8025,6 +10044,7 @@ private struct IntegrationSettingsView: View {
         }) {
             MdbListDeviceLoginSheet(viewModel: mdbListViewModel, accentColor: accentColor)
         }
+        .settingsSearchPage(.mdbListAccount, isPresented: $showingMdbListSettings, available: mdbListViewModel.mode == .connected)
         .sheet(isPresented: $showingMdbListSettings) {
             MdbListConnectedSettingsSheet(
                 viewModel: mdbListViewModel,
@@ -8041,6 +10061,7 @@ private struct IntegrationSettingsView: View {
         }) {
             WeTrakrDeviceLoginSheet(viewModel: wetrakrViewModel, accentColor: accentColor)
         }
+        .settingsSearchPage(.weTrakr, isPresented: $showingWeTrakrSettings, available: wetrakrViewModel.mode == .connected)
         .sheet(isPresented: $showingWeTrakrSettings) {
             WeTrakrConnectedSettingsSheet(
                 viewModel: wetrakrViewModel,
@@ -8049,18 +10070,22 @@ private struct IntegrationSettingsView: View {
             )
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.tmdb, isPresented: $showingTmdbOptions)
         .sheet(isPresented: $showingTmdbOptions) {
             TmdbOptionsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.animeIntegrations, isPresented: $showingAniListOptions)
         .sheet(isPresented: $showingAniListOptions) {
             AnimeIntegrationsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.mdbList, isPresented: $showingMdbListOptions)
         .sheet(isPresented: $showingMdbListOptions) {
             MdbListOptionsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.aiSubtitles, isPresented: $showingAISubtitleOptions)
         .sheet(isPresented: $showingAISubtitleOptions) {
             AISubtitleOptionsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -8069,10 +10094,17 @@ private struct IntegrationSettingsView: View {
             TrackingAddonsManageSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.surpriseMe, isPresented: $showingSurpriseMeOptions)
         .sheet(isPresented: $showingSurpriseMeOptions) {
             SurpriseMeOptionsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.settingsAssistant, isPresented: $showingSettingsAssistant)
+        .sheet(isPresented: $showingSettingsAssistant) {
+            SettingsAssistantSheet(accentColor: accentColor)
+                .modifier(ClearPresentationBackgroundIfAvailable())
+        }
+        .settingsSearchPage(.addons, isPresented: $showingAddonsSettings)
         .fullScreenCover(isPresented: $showingAddonsSettings, onDismiss: refreshAddonSummaryCount) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_settings_add_ons", fallback: "Add-ons"),
@@ -8083,6 +10115,7 @@ private struct IntegrationSettingsView: View {
             .defaultAppStorage(profileStore)
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.plugins, isPresented: $showingPluginsSettings)
         .fullScreenCover(isPresented: $showingPluginsSettings, onDismiss: {
             pluginSummaryCount = PluginStore.shared.repositories.count
         }) {
@@ -8238,6 +10271,33 @@ private struct IntegrationSettingsView: View {
         if debridProvider != nextDebridProvider { debridProvider = nextDebridProvider }
     }
 
+    private func refreshTrackerCredentials() {
+        var traktChanged = false
+        let nextTraktID = TraktConfig.clientID(in: profileStore)
+        if traktClientIDDraft.trimmingCharacters(in: .whitespacesAndNewlines) != nextTraktID {
+            traktClientIDDraft = nextTraktID
+            traktChanged = true
+        }
+        let nextTraktSecret = TraktConfig.clientSecret(in: profileStore)
+        if traktClientSecretDraft.trimmingCharacters(in: .whitespacesAndNewlines) != nextTraktSecret {
+            traktClientSecretDraft = nextTraktSecret
+            traktChanged = true
+        }
+        let nextTraktRedirect = TraktConfig.redirectURI(in: profileStore)
+        if traktRedirectURIDraft.trimmingCharacters(in: .whitespacesAndNewlines) != nextTraktRedirect {
+            traktRedirectURIDraft = nextTraktRedirect
+            traktChanged = true
+        }
+        if traktChanged {
+            traktViewModel.credentialsDidChange()
+        }
+        let nextSimklID = SimklConfig.clientID(in: profileStore)
+        if simklClientIDDraft.trimmingCharacters(in: .whitespacesAndNewlines) != nextSimklID {
+            simklClientIDDraft = nextSimklID
+            simklViewModel.credentialsDidChange()
+        }
+    }
+
     private func receiveSyncedAddonSummary(_ syncedAddons: [SyncedAddon]) {
         addonSummarySyncedAddons = syncedAddons
         addonSummaryCount = AddonsSettingsSection.displayedRowCount(using: syncedAddons)
@@ -8323,6 +10383,7 @@ private struct IntegrationSettingsView: View {
         TraktConfig.setClientID(trimmedID, in: profileStore)
         TraktConfig.setClientSecret(trimmedSecret, in: profileStore)
         traktViewModel.credentialsDidChange()
+        NuvioSyncManager.current?.pushProviderCredentials([.traktClientID, .traktClientSecret, .traktRedirectURI])
         guard traktViewModel.credentialsConfigured else { return }
         showingTraktLogin = true
     }
@@ -8336,6 +10397,7 @@ private struct IntegrationSettingsView: View {
     private func connectSimkl() {
         simklClientID = simklClientIDDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         simklViewModel.credentialsDidChange()
+        NuvioSyncManager.current?.pushProviderCredential(.simklClientID)
         guard simklViewModel.credentialsConfigured else { return }
         showingSimklLogin = true
     }
@@ -8431,6 +10493,7 @@ private struct AnimeIntegrationsSheet: View {
                         ) {
                             showingAniList = true
                         }
+                        .settingsSearchPage(.aniList, isPresented: $showingAniList)
                         .sheet(isPresented: $showingAniList) {
                             AniListOptionsSheet(accentColor: accentColor)
                                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -8444,6 +10507,7 @@ private struct AnimeIntegrationsSheet: View {
                         ) {
                             showingMAL = true
                         }
+                        .settingsSearchPage(.mal, isPresented: $showingMAL)
                         .sheet(isPresented: $showingMAL) {
                             MALOptionsSheet(accentColor: accentColor)
                                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -8457,6 +10521,7 @@ private struct AnimeIntegrationsSheet: View {
                         ) {
                             showingKitsu = true
                         }
+                        .settingsSearchPage(.kitsu, isPresented: $showingKitsu)
                         .sheet(isPresented: $showingKitsu) {
                             KitsuOptionsSheet(accentColor: accentColor)
                                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -11261,6 +13326,210 @@ private struct SurpriseMeOptionsSheet: View {
     }
 }
 
+/// Settings > Integrations > Settings Assistant: the AI that answers a question asked
+/// in the Settings search (`SettingsAssistant.swift`).
+private struct SettingsAssistantSheet: View {
+    let accentColor: Color
+
+    @AppStorage(SettingsKey.amoled) private var amoled = false
+    @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
+    @AppStorage(SettingsKey.settingsAssistantProvider) private var provider = SurpriseMeAIProvider.off.rawValue
+    @AppStorage(SettingsKey.settingsAssistantModel) private var model = ""
+    @State private var apiKey = ""
+    @State private var confirmingAI = false
+    @State private var previousProvider = SurpriseMeAIProvider.off.rawValue
+    @State private var guidesStatus = ""
+    @State private var updatingGuides = false
+    @AppStorage(SettingsKey.settingsGuidesInSearch, store: .standard) private var guidesInSearch = true
+
+    private var selectedProvider: SurpriseMeAIProvider { SurpriseMeAIProvider(rawValue: provider) ?? .off }
+    /// No key of its own here, but Surprise Me's or AI Subtitles' is used.
+    private var usesSavedKey: Bool {
+        apiKey.isEmpty && !SurpriseMeAIKeyStore.apiKey(for: selectedProvider).isEmpty
+    }
+
+    var body: some View {
+        ZStack {
+            Color.nuvioBackground(amoled: amoled, body: bodyColor).ignoresSafeArea()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(L10n.string("settings_assistant_title", fallback: "Settings Assistant"))
+                            .font(.system(size: 36, weight: .bold))
+                            .foregroundColor(.white)
+                        Text(L10n.string(
+                            "settings_assistant_sheet_description",
+                            fallback: "Type a question in the Settings search, such as “how do I set up AIOStreams?”, and select Ask AI. The answer comes from the list of Nuvio's settings and short guides, and the settings it names are listed under it, one press away."
+                        ))
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundColor(.white.opacity(0.62))
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    SettingsGroup(
+                        title: L10n.string("settings_assistant_group_ai", fallback: "AI"),
+                        subtitle: L10n.string(
+                            "settings_assistant_group_ai_subtitle",
+                            fallback: "Your own key for Gemini, DeepSeek or OpenRouter. The key for a provider is shared with Surprise Me."
+                        )
+                    ) {
+                        SettingsOptionRow(
+                            title: L10n.string("surprise_me_ai_provider", fallback: "AI Provider"),
+                            subtitle: selectedProvider == .off
+                                ? L10n.string("settings_assistant_provider_off", fallback: "Off: the Settings search finds settings by their names only")
+                                : selectedProvider.keyHint,
+                            selection: Binding(
+                                get: { provider },
+                                set: { newValue in
+                                    if newValue != SurpriseMeAIProvider.off.rawValue, provider == SurpriseMeAIProvider.off.rawValue {
+                                        previousProvider = provider
+                                        provider = newValue
+                                        confirmingAI = true
+                                    } else {
+                                        provider = newValue
+                                    }
+                                    model = ""
+                                    loadKey()
+                                }
+                            ),
+                            options: SurpriseMeAIProvider.allCases.map(\.rawValue),
+                            accentColor: accentColor
+                        )
+
+                        if selectedProvider != .off {
+                            SettingsNativeTextFieldRow(
+                                title: L10n.format("settings_ai_subtitles_provider_api_key_title", fallback: "%@ API Key", selectedProvider.rawValue),
+                                subtitle: usesSavedKey
+                                    ? L10n.string("settings_assistant_uses_saved_key", fallback: "Using the key saved for Surprise Me or AI Subtitles. A key entered here is Surprise Me's too.")
+                                    : selectedProvider.keyHint,
+                                placeholder: L10n.string("debrid_not_set", fallback: "Not set"),
+                                text: $apiKey,
+                                isSecure: true,
+                                onCommit: { SurpriseMeAIKeyStore.save(apiKey, for: selectedProvider) }
+                            )
+                            let models = selectedProvider.suggestedModels
+                            SettingsOptionRow(
+                                title: L10n.string("surprise_me_ai_model", fallback: "Model"),
+                                subtitle: models.count > 1
+                                    ? L10n.string("settings_assistant_model_choose", fallback: "Choose which model answers")
+                                    : L10n.string("surprise_me_ai_model_only", fallback: "The only model available for this provider"),
+                                selection: Binding(
+                                    get: { SurpriseMeAIConfiguration.normalizedModel(model, for: selectedProvider) },
+                                    set: { model = $0 }
+                                ),
+                                options: models.map(\.id),
+                                accentColor: accentColor,
+                                optionLabel: { id in models.first { $0.id == id }?.name ?? id }
+                            )
+                            .disabled(models.count <= 1)
+                            .opacity(models.count <= 1 ? 0.6 : 1)
+                            Text(L10n.string(
+                                "settings_assistant_privacy",
+                                fallback: "When you select Ask AI, the provider you chose receives, with your key: your question, the list of Nuvio's settings (their names and descriptions, not their values) and the guides. Nothing about your account, add-ons, servers or what you watch. Your key stays in this Apple TV's Keychain and never syncs."
+                            ))
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundColor(.white.opacity(0.56))
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    SettingsGroup(
+                        title: L10n.string("settings_assistant_group_guides", fallback: "Guides"),
+                        subtitle: L10n.string(
+                            "settings_assistant_group_guides_subtitle",
+                            fallback: "Short how-tos for what the settings can't tell, such as the steps on an add-on's website. Downloaded by themselves from Nuvio's guides on GitHub, and checked for changes before each question."
+                        )
+                    ) {
+                        SettingsToggleRow(
+                            title: L10n.string("settings_assistant_guides_in_search", fallback: "Guides in Search"),
+                            subtitle: L10n.string(
+                                "settings_assistant_guides_in_search_subtitle",
+                                fallback: "The Settings search shows the guides' chapters too. Off: it finds settings only, and Ask AI still uses the guides. For this whole Apple TV."
+                            ),
+                            isOn: $guidesInSearch,
+                            accentColor: accentColor
+                        )
+
+                        SettingsActionRow(
+                            title: L10n.string("settings_assistant_update_guides", fallback: "Update Guides"),
+                            subtitle: guidesStatus,
+                            value: updatingGuides ? "…" : L10n.string("settings_assistant_update_value", fallback: "Update"),
+                            accentColor: accentColor
+                        ) {
+                            updateGuides()
+                        }
+                    }
+                }
+                .frame(width: 1_000, alignment: .leading)
+                .padding(.horizontal, 52)
+                .padding(.vertical, 38)
+            }
+            .focusSection()
+        }
+        .onAppear {
+            loadKey()
+            showGuidesStatus()
+        }
+        .onChange(of: apiKey) { _, newValue in
+            SurpriseMeAIKeyStore.save(newValue, for: selectedProvider)
+        }
+        .alert(
+            L10n.string("settings_assistant_consent_title", fallback: "Use AI in the Settings search?"),
+            isPresented: $confirmingAI
+        ) {
+            Button(L10n.string("surprise_me_consent_confirm", fallback: "Turn On")) {}
+            Button(L10n.string("action_cancel", fallback: "Cancel"), role: .cancel) {
+                provider = previousProvider
+                loadKey()
+            }
+        } message: {
+            Text(L10n.string(
+                "settings_assistant_consent_message",
+                fallback: "Each time you select Ask AI, your question, the list of Nuvio's settings and the guides are sent to the AI provider with your API key. Requests use your provider's quota."
+            ))
+        }
+    }
+
+    private func loadKey() {
+        apiKey = SurpriseMeAIKeyStore.ownKey(for: selectedProvider)
+    }
+
+    private func showGuidesStatus() {
+        Task { @MainActor in
+            guidesStatus = Self.status(of: await SettingsAssistantGuideStore.shared.cached())
+        }
+    }
+
+    private func updateGuides() {
+        guard !updatingGuides else { return }
+        updatingGuides = true
+        Task { @MainActor in
+            do {
+                _ = try await SettingsAssistantGuideStore.shared.guides(force: true)
+                guidesStatus = Self.status(of: await SettingsAssistantGuideStore.shared.cached())
+            } catch {
+                guidesStatus = L10n.string("settings_assistant_guides_failed", fallback: "Couldn't download the guides. Try again later.")
+            }
+            updatingGuides = false
+        }
+    }
+
+    private static func status(of cache: SettingsAssistantGuideStore.Cache?) -> String {
+        guard let cache else {
+            return L10n.string("settings_assistant_guides_none", fallback: "Not downloaded yet: they download when the Settings search opens")
+        }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = AppLocaleManager.shared.locale
+        return L10n.format(
+            "settings_assistant_guides_status",
+            fallback: "%@ guides, updated %@",
+            "\(cache.guides.count)",
+            formatter.localizedString(for: cache.fetchedAt, relativeTo: Date())
+        )
+    }
+}
+
 private struct AISubtitleOptionsSheet: View {
     let accentColor: Color
 
@@ -11552,13 +13821,13 @@ private struct PremiumizeApiKeySheet: View {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else {
             validationFailed = true
-            statusMessage = "Paste your Premiumize API key first."
+            statusMessage = L10n.string("tvos_settings_premiumize_enter_key_first", fallback: "Paste your Premiumize API key first.")
             return
         }
 
         isValidating = true
         validationFailed = false
-        statusMessage = "Checking key…"
+        statusMessage = L10n.string("tvos_settings_premiumize_checking_key", fallback: "Checking key…")
         defer { isValidating = false }
 
         var request = URLRequest(url: URL(string: "https://www.premiumize.me/api/account/info")!)
@@ -11568,17 +13837,17 @@ private struct PremiumizeApiKeySheet: View {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 validationFailed = true
-                statusMessage = "Could not reach Premiumize."
+                statusMessage = L10n.string("tvos_settings_premiumize_unreachable", fallback: "Could not reach Premiumize.")
                 return
             }
             if http.statusCode == 401 || http.statusCode == 403 {
                 validationFailed = true
-                statusMessage = "Invalid API key."
+                statusMessage = L10n.string("tvos_settings_premiumize_invalid_key", fallback: "Invalid API key.")
                 return
             }
             guard (200...299).contains(http.statusCode) else {
                 validationFailed = true
-                statusMessage = "Premiumize returned HTTP \(http.statusCode)."
+                statusMessage = L10n.format("tvos_settings_premiumize_http_error", fallback: "Premiumize returned HTTP %d.", http.statusCode)
                 return
             }
             // Soft-check status field when present.
@@ -11586,17 +13855,17 @@ private struct PremiumizeApiKeySheet: View {
                let status = (json["status"] as? String)?.lowercased(),
                status == "error" {
                 validationFailed = true
-                statusMessage = (json["message"] as? String) ?? "Premiumize rejected this key."
+                statusMessage = (json["message"] as? String) ?? L10n.string("tvos_settings_premiumize_rejected", fallback: "Premiumize rejected this key.")
                 return
             }
 
             guard DebridCredentials.save(key, for: .premiumize, store: ProfileSettings.current) else {
                 validationFailed = true
-                statusMessage = "This Apple TV could not save the key securely."
+                statusMessage = L10n.string("tvos_settings_premiumize_save_failed", fallback: "This Apple TV could not save the key securely.")
                 return
             }
             validationFailed = false
-            statusMessage = "Premiumize connected."
+            statusMessage = L10n.string("tvos_settings_premiumize_connected_msg", fallback: "Premiumize connected.")
             dismiss()
         } catch {
             validationFailed = true
@@ -11876,15 +14145,15 @@ private struct TraktConnectedSettingsSheet: View {
                                 SettingsInfoRow(title: L10n.string("account_username", fallback: "Username"), value: displayName)
                             }
                             SettingsInfoRow(
-                                title: "Auth Protocol",
-                                value: "OAuth 2.0 (Device Flow)"
+                                title: L10n.string("tvos_settings_auth_protocol", fallback: "Auth Protocol"),
+                                value: L10n.string("tvos_settings_oauth_device_flow", fallback: "OAuth 2.0 (Device Flow)")
                             )
                             if let expiresAt = viewModel.tokenExpiresAtMillis {
                                 let seconds = max(Int((expiresAt - now.timeIntervalSince1970 * 1000) / 1000), 0)
                                 let label = seconds == 0
-                                    ? "Access token refresh is due"
-                                    : "Access token refreshes in \(durationLabel(seconds: seconds))"
-                                SettingsInfoRow(title: "Token Status", value: label)
+                                    ? L10n.string("tvos_settings_token_refresh_due", fallback: "Access token refresh is due")
+                                    : L10n.format("tvos_settings_token_refreshes_in", fallback: "Access token refreshes in %@", durationLabel(seconds: seconds))
+                                SettingsInfoRow(title: L10n.string("tvos_settings_token_status", fallback: "Token Status"), value: label)
                             }
                         }
 
@@ -12402,7 +14671,7 @@ private struct SimklConnectionSettingsCard: View {
             }
 
             if viewModel.mode == .connected && viewModel.isLegacyV1 {
-                Text("Using legacy V1 Client ID. Register a V2 app at simkl.com/settings/developer and enter its Client ID above to enable OAuth 2.0.")
+                Text(L10n.string("tvos_settings_simkl_legacy_v1_notice", fallback: "Using legacy V1 Client ID. Register a V2 app at simkl.com/settings/developer and enter its Client ID above to enable OAuth 2.0."))
                     .font(.system(size: 16, weight: .medium))
                     .foregroundColor(Color(red: 1.0, green: 0.75, blue: 0.2))
             }
@@ -12465,21 +14734,23 @@ private struct MdbListConnectionSettingsCard: View {
             case .disconnected, .awaitingApproval:
                 SettingsActionRow(
                     title: viewModel.mode == .awaitingApproval
-                        ? "Continue MDBList Login"
-                        : "Connect MDBList Account",
+                        ? L10n.string("tvos_settings_continue_mdblist_login", fallback: "Continue MDBList Login")
+                        : L10n.string("tvos_settings_connect_mdblist_account", fallback: "Connect MDBList Account"),
                     subtitle: viewModel.hasAPIKey
-                        ? "An API key is available for playback; account login adds account status and renewable access."
-                        : "Scan the QR code and approve MDBList on your phone.",
-                    value: viewModel.mode == .awaitingApproval ? "Resume" : "Connect",
+                        ? L10n.string("tvos_settings_mdblist_api_key_note", fallback: "An API key is available for playback; account login adds account status and renewable access.")
+                        : L10n.string("tvos_settings_mdblist_scan_qr_prompt", fallback: "Scan the QR code and approve MDBList on your phone."),
+                    value: viewModel.mode == .awaitingApproval
+                        ? L10n.string("tvos_settings_resume", fallback: "Resume")
+                        : L10n.string("tvos_settings_connect", fallback: "Connect"),
                     accentColor: accentColor
                 ) {
                     onStartLogin()
                 }
             case .connected:
                 SettingsActionRow(
-                    title: "MDBList Account",
-                    subtitle: "Manage playback, watched history, and the connected account.",
-                    value: "Open",
+                    title: L10n.string("tvos_settings_mdblist_account", fallback: "MDBList Account"),
+                    subtitle: L10n.string("tvos_settings_mdblist_account_subtitle", fallback: "Manage playback, watched history, and the connected account."),
+                    value: L10n.string("action_open", fallback: "Open"),
                     accentColor: accentColor,
                     action: onOpenSettings
                 )
@@ -12502,25 +14773,27 @@ private struct MdbListConnectionSettingsCard: View {
     private var statusTitle: String {
         switch viewModel.mode {
         case .disconnected:
-            return viewModel.hasAPIKey ? "API key ready" : "Not connected"
+            return viewModel.hasAPIKey
+                ? L10n.string("tvos_settings_mdblist_api_key_ready", fallback: "API key ready")
+                : L10n.string("tvos_settings_not_connected", fallback: "Not connected")
         case .awaitingApproval:
-            return "Waiting for approval"
+            return L10n.string("tvos_settings_waiting_for_approval", fallback: "Waiting for approval")
         case .connected:
             let name = viewModel.displayName?.isEmpty == false
-                ? (viewModel.displayName ?? "MDBList User")
-                : (viewModel.username ?? "MDBList User")
-            return "Connected as \(name)"
+                ? (viewModel.displayName ?? L10n.string("tvos_settings_mdblist_user", fallback: "MDBList User"))
+                : (viewModel.username ?? L10n.string("tvos_settings_mdblist_user", fallback: "MDBList User"))
+            return L10n.format("tvos_settings_connected_as_user", fallback: "Connected as %@", name)
         }
     }
 
     private var statusSubtitle: String {
         switch viewModel.mode {
         case .disconnected:
-            return "MDBList can provide remote Continue Watching and watched-state sync."
+            return L10n.string("tvos_settings_mdblist_disconnected_subtitle", fallback: "MDBList can provide remote Continue Watching and watched-state sync.")
         case .awaitingApproval:
-            return "Finish approving this Apple TV in MDBList, or resume the login sheet."
+            return L10n.string("tvos_settings_mdblist_finish_approving", fallback: "Finish approving this Apple TV in MDBList, or resume the login sheet.")
         case .connected:
-            return "This profile can use MDBList-backed playback and watched history."
+            return L10n.string("tvos_settings_mdblist_connected_profile", fallback: "This profile can use MDBList-backed playback and watched history.")
         }
     }
 }
@@ -12563,14 +14836,16 @@ private struct MdbListConnectedSettingsSheet: View {
                                 SettingsInfoRow(title: L10n.string("account_username", fallback: "Username"), value: username)
                             }
                             if let displayName = viewModel.displayName, !displayName.isEmpty, displayName != viewModel.username {
-                                SettingsInfoRow(title: "Display Name", value: displayName)
+                                SettingsInfoRow(title: L10n.string("tvos_settings_display_name", fallback: "Display Name"), value: displayName)
                             }
                             if let accountID = viewModel.accountID, !accountID.isEmpty {
                                 SettingsInfoRow(title: L10n.string("account_id", fallback: "Account ID"), value: accountID)
                             }
                             SettingsInfoRow(
-                                title: "Auth Protocol",
-                                value: viewModel.hasAPIKey && viewModel.mode != .connected ? "API Key" : "OAuth 2.0 (Device Flow)"
+                                title: L10n.string("tvos_settings_auth_protocol", fallback: "Auth Protocol"),
+                                value: viewModel.hasAPIKey && viewModel.mode != .connected
+                                    ? L10n.string("mdblist_api_key_title", fallback: "API Key")
+                                    : L10n.string("tvos_settings_oauth_device_flow", fallback: "OAuth 2.0 (Device Flow)")
                             )
                         }
 
@@ -12674,7 +14949,7 @@ private struct MdbListConnectedSettingsSheet: View {
             if mode != .connected { dismiss() }
         }
         .confirmationDialog(
-            "Disconnect MDBList?",
+            L10n.string("tvos_settings_mdblist_disconnect_confirm", fallback: "Disconnect MDBList?"),
             isPresented: $showingDisconnectConfirmation,
             titleVisibility: .visible
         ) {
@@ -12688,7 +14963,7 @@ private struct MdbListConnectedSettingsSheet: View {
     private var connectedUsername: String {
         let username = (viewModel.displayName ?? viewModel.username ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return username.isEmpty ? "MDBList User" : username
+        return username.isEmpty ? L10n.string("tvos_settings_mdblist_user", fallback: "MDBList User") : username
     }
 
     private var watchProgressSelection: Binding<String> {
@@ -12726,12 +15001,16 @@ private struct MdbListDeviceLoginSheet: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            Text(viewModel.mode == .connected ? "MDBList Connected" : "Connect MDBList")
+            Text(viewModel.mode == .connected
+                ? L10n.string("tvos_settings_mdblist_connected_title", fallback: "MDBList Connected")
+                : L10n.string("tvos_settings_connect_mdblist_title", fallback: "Connect MDBList"))
                 .font(.system(size: 42, weight: .regular))
                 .foregroundColor(.white)
 
             if viewModel.mode == .connected {
-                Text((viewModel.displayName ?? viewModel.username).map { "Signed in as \($0)" } ?? "This Apple TV is linked to MDBList.")
+                Text((viewModel.displayName ?? viewModel.username).map {
+                    L10n.format("tvos_settings_signed_in_as", fallback: "Signed in as %@", $0)
+                } ?? L10n.string("tvos_settings_linked_to_mdblist", fallback: "This Apple TV is linked to MDBList."))
                     .font(.system(size: 23, weight: .medium))
                     .foregroundColor(.white.opacity(0.66))
                     .multilineTextAlignment(.center)
@@ -12757,7 +15036,7 @@ private struct MdbListDeviceLoginSheet: View {
                         .font(.system(size: 54, weight: .bold, design: .rounded))
                         .tracking(4)
                         .foregroundColor(.white)
-                        .accessibilityLabel("MDBList activation code \(code)")
+                        .accessibilityLabel(L10n.format("tvos_settings_mdblist_activation_code_a11y", fallback: "MDBList activation code %@", code))
                     Text(activationURL)
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.54))
@@ -12766,7 +15045,7 @@ private struct MdbListDeviceLoginSheet: View {
 
                 HStack(spacing: 10) {
                     if viewModel.isPolling { ProgressView().tint(.white) }
-                    Text(viewModel.statusMessage ?? "Waiting for approval…")
+                    Text(viewModel.statusMessage ?? L10n.string("trakt_waiting_approval", fallback: "Waiting for approval…"))
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.64))
                 }
@@ -12779,11 +15058,11 @@ private struct MdbListDeviceLoginSheet: View {
                 }
 
                 HStack(spacing: 18) {
-                    dialogButton(title: "Cancel", isPrimary: false) {
+                    dialogButton(title: L10n.string("action_cancel", fallback: "Cancel"), isPrimary: false) {
                         viewModel.cancelLogin()
                         dismiss()
                     }
-                    dialogButton(title: "Retry", isPrimary: true) {
+                    dialogButton(title: L10n.string("action_retry", fallback: "Retry"), isPrimary: true) {
                         viewModel.cancelLogin()
                         viewModel.connect()
                     }
@@ -12793,21 +15072,21 @@ private struct MdbListDeviceLoginSheet: View {
                     .controlSize(.large)
                     .tint(.white)
                     .frame(height: 320)
-                Text(viewModel.statusMessage ?? "Starting MDBList login…")
+                Text(viewModel.statusMessage ?? L10n.string("tvos_settings_mdblist_starting_login", fallback: "Starting MDBList login…"))
                     .font(.system(size: 20, weight: .medium))
                     .foregroundColor(.white.opacity(0.64))
-                dialogButton(title: "Cancel", isPrimary: false) {
+                dialogButton(title: L10n.string("action_cancel", fallback: "Cancel"), isPrimary: false) {
                     viewModel.cancelLogin()
                     dismiss()
                 }
             } else {
-                Text(viewModel.errorMessage ?? "Unable to start MDBList login.")
+                Text(viewModel.errorMessage ?? L10n.string("tvos_settings_mdblist_login_error", fallback: "Unable to start MDBList login."))
                     .font(.system(size: 22, weight: .medium))
                     .foregroundColor(Color(red: 1.0, green: 0.43, blue: 0.43))
                     .multilineTextAlignment(.center)
                 HStack(spacing: 18) {
-                    dialogButton(title: "Close", isPrimary: false) { dismiss() }
-                    dialogButton(title: "Retry", isPrimary: true) { viewModel.connect() }
+                    dialogButton(title: L10n.string("action_close", fallback: "Close"), isPrimary: false) { dismiss() }
+                    dialogButton(title: L10n.string("action_retry", fallback: "Retry"), isPrimary: true) { viewModel.connect() }
                 }
             }
         }
@@ -12884,13 +15163,15 @@ private struct SimklConnectedSettingsSheet: View {
                                 SettingsInfoRow(title: L10n.string("account_id", fallback: "Account ID"), value: accountID)
                             }
                             SettingsInfoRow(
-                                title: "Auth Protocol",
-                                value: viewModel.isLegacyV1 ? "OAuth 1.0 (Legacy)" : "OAuth 2.0 (RFC 8628)"
+                                title: L10n.string("tvos_settings_auth_protocol", fallback: "Auth Protocol"),
+                                value: viewModel.isLegacyV1
+                                    ? L10n.string("tvos_settings_oauth_legacy", fallback: "OAuth 1.0 (Legacy)")
+                                    : L10n.string("tvos_settings_oauth_rfc8628", fallback: "OAuth 2.0 (RFC 8628)")
                             )
                             if viewModel.isLegacyV1 {
                                 SettingsInfoRow(
-                                    title: "V1 Client ID",
-                                    value: "Simkl requires a new V2 Client ID (simkl.com/settings/developer) to upgrade."
+                                    title: L10n.string("tvos_settings_simkl_v1_client_id", fallback: "V1 Client ID"),
+                                    value: L10n.string("tvos_settings_simkl_v2_upgrade_note", fallback: "Simkl requires a new V2 Client ID (simkl.com/settings/developer) to upgrade.")
                                 )
                             }
                         }
@@ -13120,9 +15401,9 @@ private struct SimklConnectedSettingsSheet: View {
                         ) {
                             if viewModel.isLegacyV1, let onReconnect {
                                 SettingsActionRow(
-                                    title: "Upgrade to OAuth 2.0",
-                                    subtitle: "Reconnect your Simkl account using the new QR device flow",
-                                    value: "Reconnect",
+                                    title: L10n.string("tvos_settings_simkl_upgrade_oauth2", fallback: "Upgrade to OAuth 2.0"),
+                                    subtitle: L10n.string("tvos_settings_simkl_upgrade_oauth2_subtitle", fallback: "Reconnect your Simkl account using the new QR device flow"),
+                                    value: L10n.string("tvos_settings_reconnect", fallback: "Reconnect"),
                                     accentColor: accentColor
                                 ) {
                                     viewModel.disconnect()
@@ -13416,7 +15697,7 @@ private struct SimklPINLoginSheet: View {
 
                 HStack(spacing: 10) {
                     if viewModel.isPolling { ProgressView().tint(.white) }
-                    Text(viewModel.statusMessage ?? "Waiting for approval…")
+                    Text(viewModel.statusMessage ?? L10n.string("trakt_waiting_approval", fallback: "Waiting for approval…"))
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.64))
                 }
@@ -13548,14 +15829,14 @@ private struct WeTrakrConnectionSettingsCard: View {
             case .disconnected, .awaitingApproval:
                 SettingsActionRow(
                     title: viewModel.mode == .awaitingApproval
-                        ? "Continue WeTrakr Login"
-                        : "Connect with WeTrakr",
+                        ? L10n.string("tvos_settings_continue_wetrakr_login", fallback: "Continue WeTrakr Login")
+                        : L10n.string("tvos_settings_connect_with_wetrakr", fallback: "Connect with WeTrakr"),
                     subtitle: credentialsReady
-                        ? "Scan the QR or enter the PIN at wetrakr.com/activate"
-                        : "Enter your WeTrakr Client ID first",
+                        ? L10n.string("tvos_settings_wetrakr_qr_hint", fallback: "Scan the QR or enter the PIN at wetrakr.com/activate")
+                        : L10n.string("tvos_settings_wetrakr_enter_client_first", fallback: "Enter your WeTrakr Client ID first"),
                     value: viewModel.mode == .awaitingApproval
-                        ? "Resume"
-                        : "Connect",
+                        ? L10n.string("tvos_settings_resume", fallback: "Resume")
+                        : L10n.string("tvos_settings_connect", fallback: "Connect"),
                     accentColor: accentColor
                 ) {
                     onStartLogin()
@@ -13564,9 +15845,9 @@ private struct WeTrakrConnectionSettingsCard: View {
                 .disabled(!credentialsReady)
             case .connected:
                 SettingsActionRow(
-                    title: "WeTrakr Account",
-                    subtitle: "View the connected account or disconnect this profile",
-                    value: "Open",
+                    title: L10n.string("tvos_settings_wetrakr_account", fallback: "WeTrakr Account"),
+                    subtitle: L10n.string("tvos_settings_wetrakr_account_subtitle", fallback: "View the connected account or disconnect this profile"),
+                    value: L10n.string("action_open", fallback: "Open"),
                     accentColor: accentColor,
                     action: onOpenSettings
                 )
@@ -13589,24 +15870,26 @@ private struct WeTrakrConnectionSettingsCard: View {
         switch viewModel.mode {
         case .connected:
             let name = (viewModel.displayName ?? viewModel.username ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return name.isEmpty ? "Connected" : "Connected as \(name)"
+            return name.isEmpty
+                ? L10n.string("debrid_connected", fallback: "Connected")
+                : L10n.format("tvos_settings_connected_as_user", fallback: "Connected as %@", name)
         case .awaitingApproval:
-            return "Approval Pending"
+            return L10n.string("tvos_settings_approval_pending", fallback: "Approval Pending")
         case .disconnected:
-            return "Not Connected"
+            return L10n.string("tvos_settings_not_connected", fallback: "Not connected")
         }
     }
 
     private var statusSubtitle: String {
         switch viewModel.mode {
         case .connected:
-            return "Tracks watch progress, scrobbling, and history seamlessly across devices."
+            return L10n.string("tvos_settings_wetrakr_connected_profile", fallback: "Tracks watch progress, scrobbling, and history seamlessly across devices.")
         case .awaitingApproval:
-            return "Authorization code active. Scan the QR or visit wetrakr.com/activate to finish."
+            return L10n.string("tvos_settings_wetrakr_finish_approving", fallback: "Authorization code active. Scan the QR or visit wetrakr.com/activate to finish.")
         case .disconnected:
             return credentialsReady
-                ? "Start the device pairing flow to sign in with your WeTrakr account."
-                : "Enter your WeTrakr Client ID above to enable connection."
+                ? L10n.string("tvos_settings_wetrakr_pairing_subtitle", fallback: "Start the device pairing flow to sign in with your WeTrakr account.")
+                : L10n.string("tvos_settings_wetrakr_enable_hint", fallback: "Enter your WeTrakr Client ID above to enable connection.")
         }
     }
 }
@@ -13623,12 +15906,16 @@ private struct WeTrakrDeviceLoginSheet: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            Text(viewModel.mode == .connected ? "WeTrakr Connected" : "Connect WeTrakr")
+            Text(viewModel.mode == .connected
+                ? L10n.string("tvos_settings_wetrakr_connected_title", fallback: "WeTrakr Connected")
+                : L10n.string("tvos_settings_connect_wetrakr_title", fallback: "Connect WeTrakr"))
                 .font(.system(size: 42, weight: .regular))
                 .foregroundColor(.white)
 
             if viewModel.mode == .connected {
-                Text((viewModel.displayName ?? viewModel.username).map { "Signed in as \($0)" } ?? "This Apple TV is linked to WeTrakr.")
+                Text((viewModel.displayName ?? viewModel.username).map {
+                    L10n.format("tvos_settings_signed_in_as", fallback: "Signed in as %@", $0)
+                } ?? L10n.string("tvos_settings_linked_to_wetrakr", fallback: "This Apple TV is linked to WeTrakr."))
                     .font(.system(size: 23, weight: .medium))
                     .foregroundColor(.white.opacity(0.66))
                     .multilineTextAlignment(.center)
@@ -13654,7 +15941,7 @@ private struct WeTrakrDeviceLoginSheet: View {
                         .font(.system(size: 54, weight: .bold, design: .rounded))
                         .tracking(4)
                         .foregroundColor(.white)
-                        .accessibilityLabel("WeTrakr activation code \(code)")
+                        .accessibilityLabel(L10n.format("tvos_settings_wetrakr_activation_code_a11y", fallback: "WeTrakr activation code %@", code))
                     Text(activationURL)
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.54))
@@ -13663,7 +15950,7 @@ private struct WeTrakrDeviceLoginSheet: View {
 
                 HStack(spacing: 10) {
                     if viewModel.isPolling { ProgressView().tint(.white) }
-                    Text(viewModel.statusMessage ?? "Waiting for approval…")
+                    Text(viewModel.statusMessage ?? L10n.string("trakt_waiting_approval", fallback: "Waiting for approval…"))
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.64))
                 }
@@ -13676,11 +15963,11 @@ private struct WeTrakrDeviceLoginSheet: View {
                 }
 
                 HStack(spacing: 18) {
-                    dialogButton(title: "Cancel", isPrimary: false) {
+                    dialogButton(title: L10n.string("action_cancel", fallback: "Cancel"), isPrimary: false) {
                         viewModel.cancelLogin()
                         dismiss()
                     }
-                    dialogButton(title: "Retry", isPrimary: true) {
+                    dialogButton(title: L10n.string("action_retry", fallback: "Retry"), isPrimary: true) {
                         viewModel.cancelLogin()
                         viewModel.startLogin()
                     }
@@ -13690,21 +15977,21 @@ private struct WeTrakrDeviceLoginSheet: View {
                     .controlSize(.large)
                     .tint(.white)
                     .frame(height: 320)
-                Text(viewModel.statusMessage ?? "Starting WeTrakr login…")
+                Text(viewModel.statusMessage ?? L10n.string("tvos_settings_wetrakr_starting_login", fallback: "Starting WeTrakr login…"))
                     .font(.system(size: 20, weight: .medium))
                     .foregroundColor(.white.opacity(0.64))
-                dialogButton(title: "Cancel", isPrimary: false) {
+                dialogButton(title: L10n.string("action_cancel", fallback: "Cancel"), isPrimary: false) {
                     viewModel.cancelLogin()
                     dismiss()
                 }
             } else {
-                Text(viewModel.errorMessage ?? "Unable to start WeTrakr login.")
+                Text(viewModel.errorMessage ?? L10n.string("tvos_settings_wetrakr_login_error", fallback: "Unable to start WeTrakr login."))
                     .font(.system(size: 22, weight: .medium))
                     .foregroundColor(Color(red: 1.0, green: 0.43, blue: 0.43))
                     .multilineTextAlignment(.center)
                 HStack(spacing: 18) {
-                    dialogButton(title: "Close", isPrimary: false) { dismiss() }
-                    dialogButton(title: "Retry", isPrimary: true) { viewModel.startLogin() }
+                    dialogButton(title: L10n.string("action_close", fallback: "Close"), isPrimary: false) { dismiss() }
+                    dialogButton(title: L10n.string("action_retry", fallback: "Retry"), isPrimary: true) { viewModel.startLogin() }
                 }
             }
         }
@@ -13756,7 +16043,7 @@ private struct WeTrakrConnectedSettingsSheet: View {
                                 .foregroundColor(.white)
 
                             Text(viewModel.username?.isEmpty == false
-                                ? L10n.format("tvos_settings_simkl_manage_user_desc", fallback: "Connected as %@. Manage sync and account options.", viewModel.displayName ?? viewModel.username ?? "WeTrakr User")
+                                ? L10n.format("tvos_settings_simkl_manage_user_desc", fallback: "Connected as %@. Manage sync and account options.", viewModel.displayName ?? viewModel.username ?? L10n.string("tvos_settings_wetrakr_user", fallback: "WeTrakr User"))
                                 : L10n.string("tvos_settings_simkl_manage_desc", fallback: "Manage WeTrakr sync and account options."))
                                 .font(.system(size: 20, weight: .medium))
                                 .foregroundColor(.white.opacity(0.62))
@@ -13770,7 +16057,7 @@ private struct WeTrakrConnectedSettingsSheet: View {
                                 SettingsInfoRow(title: L10n.string("account_username", fallback: "Username"), value: username)
                             }
                             if let displayName = viewModel.displayName, !displayName.isEmpty {
-                                SettingsInfoRow(title: "Display Name", value: displayName)
+                                SettingsInfoRow(title: L10n.string("tvos_settings_display_name", fallback: "Display Name"), value: displayName)
                             }
                             if let plan = viewModel.accountPlan, !plan.isEmpty {
                                 SettingsInfoRow(title: L10n.string("account_plan", fallback: "Plan"), value: plan.uppercased())
@@ -13779,8 +16066,8 @@ private struct WeTrakrConnectedSettingsSheet: View {
                                 SettingsInfoRow(title: L10n.string("account_id", fallback: "Account ID"), value: accountID)
                             }
                             SettingsInfoRow(
-                                title: "Auth Protocol",
-                                value: "OAuth 2.0 (Device Flow)"
+                                title: L10n.string("tvos_settings_auth_protocol", fallback: "Auth Protocol"),
+                                value: L10n.string("tvos_settings_oauth_device_flow", fallback: "OAuth 2.0 (Device Flow)")
                             )
                         }
 
@@ -13884,7 +16171,7 @@ private struct WeTrakrConnectedSettingsSheet: View {
             if mode != .connected { dismiss() }
         }
         .confirmationDialog(
-            "Disconnect WeTrakr?",
+            L10n.string("tvos_settings_wetrakr_disconnect_confirm", fallback: "Disconnect WeTrakr?"),
             isPresented: $showingDisconnectConfirmation,
             titleVisibility: .visible
         ) {
@@ -14008,6 +16295,7 @@ private struct PlaybackSettingsView: View {
     let onSubtitleLanguages: () -> Void
 
     @AppStorage(SettingsKey.playerEngine) private var playerEngine = "Auto"
+    @AppStorage(SettingsKey.essentialModeEnabled) private var essentialModeEnabled = false
     @AppStorage(SettingsKey.externalPlayer) private var externalPlayer = ExternalPlayer.builtIn.rawValue
     @AppStorage(SettingsKey.externalPlayerForwardSubtitles) private var externalPlayerForwardSubtitles = true
     @AppStorage(SettingsKey.smartStreamSelection) private var smartStreamSelection = false
@@ -14025,6 +16313,7 @@ private struct PlaybackSettingsView: View {
     @AppStorage(SettingsKey.recommendedStreamSort) private var recommendedStreamSort = false
     @AppStorage(SettingsKey.recommendedResolution) private var recommendedResolution = RecommendedResolutionPreference.default.rawValue
     @AppStorage(SettingsKey.autoPlayNext) private var autoPlayNext = true
+    @AppStorage(SettingsKey.stillWatchingPromptEnabled) private var stillWatchingPromptEnabled = false
     @AppStorage(SettingsKey.autoSkipIntro) private var autoSkipIntro = false
     @AppStorage(SettingsKey.autoSkipRecap) private var autoSkipRecap = false
     @AppStorage(SettingsKey.autoSkipOutro) private var autoSkipOutro = false
@@ -14039,6 +16328,7 @@ private struct PlaybackSettingsView: View {
     @AppStorage(SettingsKey.timelineEndingColor) private var timelineEndingColor = PlaybackChapters.defaultEndingColor
     @AppStorage(SettingsKey.timelineSegmentsEnabled) private var timelineSegmentsEnabled = false
     @AppStorage(SettingsKey.subtitleAutoSync) private var subtitleAutoSync = false
+    @AppStorage(SettingsKey.subtitleAutoSyncAudioFallback) private var subtitleAutoSyncAudioFallback = false
     @AppStorage(SettingsKey.subtitleAutoSyncToleranceMs) private var subtitleAutoSyncToleranceMs = 0
     @State private var seekrKeyCheck: SeekrKeyCheck = .unchecked
     @State private var seekrKeyCheckTask: Task<Void, Never>?
@@ -14064,14 +16354,17 @@ private struct PlaybackSettingsView: View {
     @AppStorage(SettingsKey.frameRateMatching) private var frameRateMatching = "Always"
     @AppStorage(SettingsKey.networkCache) private var networkCache = "Auto"
     @AppStorage(SettingsKey.assOverrideMode) private var assOverrideMode = "Off"
+    @AppStorage(SettingsKey.secondarySubtitlePosition) private var secondarySubtitlePosition = DualSubtitlePosition.auto.rawValue
     @AppStorage(SettingsKey.playerShowPiP) private var playerShowPiP = true
     @AppStorage(SettingsKey.playerShowEpisodes) private var playerShowEpisodes = true
     @AppStorage(SettingsKey.playerShowSources) private var playerShowSources = true
     @AppStorage(SettingsKey.playerShowSubtitles) private var playerShowSubtitles = true
     @AppStorage(SettingsKey.playerShowAudio) private var playerShowAudio = true
     @AppStorage(SettingsKey.playerShowSpeed) private var playerShowSpeed = true
+    @AppStorage(SettingsKey.playerShowEngineSwitch) private var playerShowEngineSwitch = false
     @AppStorage(SettingsKey.playerShowCurrentTime) private var playerShowCurrentTime = true
     @AppStorage(SettingsKey.playerShowFinishTime) private var playerShowFinishTime = true
+    @AppStorage(SettingsKey.playerShowParentalGuide) private var playerShowParentalGuide = true
     @AppStorage(SettingsKey.shuffleAllSeries) private var shuffleAllSeries = false
     @AppStorage(SettingsKey.sceneFeatureEnabled) private var sceneFeatureEnabled = true
 
@@ -14194,8 +16487,9 @@ private struct PlaybackSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            SettingsGroup(
-                title: L10n.string("tvos_settings_player_audio_video", fallback: "Player & Audio/Video"),
+            if !essentialModeEnabled {
+                SettingsGroup(
+                    title: L10n.string("tvos_settings_player_audio_video", fallback: "Player & Audio/Video"),
                 subtitle: L10n.string(
                     "tvos_settings_player_audio_video_subtitle",
                     fallback: "Engine, audio, and video output"
@@ -14257,7 +16551,7 @@ private struct PlaybackSettingsView: View {
                     title: L10n.string("tvos_settings_audio_video_processing", fallback: "Audio & Video Processing"),
                     subtitle: L10n.string(
                         "tvos_settings_audio_video_processing_subtitle",
-                        fallback: "Spatial audio, lossless audio bridge, Dolby Vision FEL, upscaling, and disk cache"
+                        fallback: "Audio & video processing (AetherEngine only; MPVKit unsupported): spatial audio, Dolby Vision FEL, upscaling, and disk cache"
                     ),
                     value: L10n.string("tvos_settings_open", fallback: "Open"),
                     accentColor: accentColor,
@@ -14376,11 +16670,24 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
                 .disabled(!subtitleAutoSync)
+
+                SettingsToggleRow(
+                    title: L10n.string("tvos_settings_subtitle_autosync_audio_fallback", fallback: "Sync by Audio Fallback"),
+                    subtitle: L10n.string(
+                        "tvos_settings_subtitle_autosync_audio_fallback_subtitle",
+                        fallback: "Automatically listen to speech and test same-language alternatives when AutoSubSync can't match (AetherEngine only)."
+                    ),
+                    isOn: $subtitleAutoSyncAudioFallback,
+                    accentColor: accentColor
+                )
+                .disabled(!subtitleAutoSync)
             }
 
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("tvos_playback_player_buttons", fallback: "Player Buttons"),
-                status: settingsCountSummary(visiblePlayerButtonCount, singular: "active player button", plural: "active player buttons"),
+                status: visiblePlayerButtonCount == 1
+                    ? L10n.string("tvos_settings_active_player_buttons_one", fallback: "1 active player button")
+                    : L10n.format("tvos_settings_active_player_buttons_other", fallback: "%d active player buttons", visiblePlayerButtonCount),
                 actionSubtitle: L10n.string(
                     "tvos_settings_player_buttons_manage_subtitle",
                     fallback: "Choose which player buttons appear and arrange their left-to-right order"
@@ -14392,7 +16699,9 @@ private struct PlaybackSettingsView: View {
 
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("tvos_settings_insight_sections", fallback: "InSight Sections"),
-                status: settingsCountSummary(inSightSectionsEnabledCount, singular: "section enabled", plural: "sections enabled"),
+                status: inSightSectionsEnabledCount == 1
+                    ? L10n.string("tvos_settings_sections_enabled_one", fallback: "1 section enabled")
+                    : L10n.format("tvos_settings_sections_enabled_other", fallback: "%d sections enabled", inSightSectionsEnabledCount),
                 actionSubtitle: L10n.string(
                     "tvos_settings_insight_sections_manage_subtitle",
                     fallback: "Enable InSight, choose its tabs, and arrange them in the panel"
@@ -14400,6 +16709,7 @@ private struct PlaybackSettingsView: View {
                 accentColor: accentColor
             ) {
                 showingInSightSectionsSettings = true
+            }
             }
 
             SettingsGroup(
@@ -14418,6 +16728,19 @@ private struct PlaybackSettingsView: View {
                     isOn: $autoPlayNext,
                     accentColor: accentColor
                 )
+                .settingsEntryAnchor(essentialModeEnabled)
+
+                if !essentialModeEnabled {
+                    SettingsToggleRow(
+                        title: L10n.string("tvos_settings_still_watching_prompt", fallback: "Still Watching Prompt"),
+                        subtitle: L10n.string(
+                            "tvos_settings_still_watching_prompt_subtitle",
+                            fallback: "Pause after 3 consecutive auto-played episodes and ask if you're still watching."
+                        ),
+                        isOn: $stillWatchingPromptEnabled,
+                        accentColor: accentColor
+                    )
+                }
 
                 SettingsToggleRow(
                     title: L10n.string("tvos_settings_post_play_recommendations", fallback: "Post-Play Recommendations"),
@@ -14429,44 +16752,57 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
 
-                SettingsToggleRow(
-                    title: L10n.string("player_show_current_time", fallback: "Show current time"),
-                    subtitle: L10n.string(
-                        "player_show_current_time_subtitle",
-                        fallback: "Show the Apple TV's current time in the player while playback is paused."
-                    ),
-                    isOn: $playerShowCurrentTime,
-                    accentColor: accentColor
-                )
+                if !essentialModeEnabled {
+                    SettingsToggleRow(
+                        title: L10n.string("player_show_current_time", fallback: "Show current time"),
+                        subtitle: L10n.string(
+                            "player_show_current_time_subtitle",
+                            fallback: "Show the Apple TV's current time in the player while playback is paused."
+                        ),
+                        isOn: $playerShowCurrentTime,
+                        accentColor: accentColor
+                    )
 
-                SettingsToggleRow(
-                    title: L10n.string("player_show_finish_time", fallback: "Show estimated finish time"),
-                    subtitle: L10n.string("player_show_finish_time_subtitle", fallback: "Show when the current video is expected to finish in the player controls."),
-                    isOn: $playerShowFinishTime,
-                    accentColor: accentColor
-                )
+                    SettingsToggleRow(
+                        title: L10n.string("player_show_finish_time", fallback: "Show estimated finish time"),
+                        subtitle: L10n.string("player_show_finish_time_subtitle", fallback: "Show when the current video is expected to finish in the player controls."),
+                        isOn: $playerShowFinishTime,
+                        accentColor: accentColor
+                    )
 
-                SettingsToggleRow(
-                    title: L10n.string("playback_show_loading_status", fallback: "Show loading status"),
-                    subtitle: L10n.string(
-                        "playback_show_loading_status_sub",
-                        fallback: "Display step-by-step progress while the player is initializing."
-                    ),
-                    isOn: $showLoadingStatus,
-                    accentColor: accentColor
-                )
+                    SettingsToggleRow(
+                        title: L10n.string("player_show_parental_guide", fallback: "Show parental guide"),
+                        subtitle: L10n.string(
+                            "player_show_parental_guide_subtitle",
+                            fallback: "Show content advisories (violence, profanity, nudity, alcohol & drugs) when playback starts."
+                        ),
+                        isOn: $playerShowParentalGuide,
+                        accentColor: accentColor
+                    )
 
-                SettingsToggleRow(
-                    title: L10n.string("details_shuffle_all_series", fallback: "Shuffle for all series"),
-                    subtitle: L10n.string(
-                        "details_shuffle_all_series_subtitle",
-                        fallback: "The Shuffle button normally appears only on shows with stand-alone episodes, such as sitcoms. Turn this on to show it on every series."
-                    ),
-                    isOn: $shuffleAllSeries,
-                    accentColor: accentColor
-                )
+                    SettingsToggleRow(
+                        title: L10n.string("playback_show_loading_status", fallback: "Show loading status"),
+                        subtitle: L10n.string(
+                            "playback_show_loading_status_sub",
+                            fallback: "Display step-by-step progress while the player is initializing."
+                        ),
+                        isOn: $showLoadingStatus,
+                        accentColor: accentColor
+                    )
+
+                    SettingsToggleRow(
+                        title: L10n.string("details_shuffle_all_series", fallback: "Shuffle for all series"),
+                        subtitle: L10n.string(
+                            "details_shuffle_all_series_subtitle",
+                            fallback: "The Shuffle button normally appears only on shows with stand-alone episodes, such as sitcoms. Turn this on to show it on every series."
+                        ),
+                        isOn: $shuffleAllSeries,
+                        accentColor: accentColor
+                    )
+                }
             }
 
+            if !essentialModeEnabled {
             SettingsGroup(
                 title: L10n.string("tvos_settings_chapters_skip", fallback: "Chapters & Skip"),
                 subtitle: L10n.string(
@@ -14633,6 +16969,7 @@ private struct PlaybackSettingsView: View {
                 .opacity(TrailerSourceMode.fromStored(trailerSource) == .trailerioOnly ? 0.46 : 1)
                 .disabled(TrailerSourceMode.fromStored(trailerSource) == .trailerioOnly)
             }
+            }
 
             SettingsGroup(
                 title: L10n.string("tvos_settings_smart_stream_selection", fallback: "Smart Stream Selection"),
@@ -14648,6 +16985,7 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
 
+            if !essentialModeEnabled {
                 SettingsToggleRow(
                     title: L10n.string("tvos_settings_use_top_result", fallback: "Use Top Result"),
                     subtitle: L10n.string(
@@ -14734,7 +17072,9 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
             }
+            }
 
+            if !essentialModeEnabled {
             SettingsGroup(
                 title: L10n.string("tvos_settings_stream_sources_sorting", fallback: "Source Filters & Sorting"),
                 subtitle: L10n.string(
@@ -14815,6 +17155,7 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
             }
+            }
 
             SettingsGroup(
                 title: L10n.string("tvos_playback_audio_subtitles", fallback: "Audio & Subtitle Languages"),
@@ -14836,31 +17177,33 @@ private struct PlaybackSettingsView: View {
                 }
                 .focused(languageFocus, equals: .audio)
 
-                SettingsActionRow(
-                    title: L10n.string("tvos_playback_preferred_secondary_audio", fallback: "Preferred Secondary Audio"),
-                    subtitle: L10n.string(
-                        "tvos_playback_preferred_secondary_audio_subtitle",
-                        fallback: "Language prioritized when picking a secondary audio source"
-                    ),
-                    value: secondaryAudioLanguageSummary,
-                    accentColor: accentColor
-                ) {
-                    onSecondaryAudioLanguage()
-                }
-                .focused(languageFocus, equals: .secondaryAudio)
+                if !essentialModeEnabled {
+                    SettingsActionRow(
+                        title: L10n.string("tvos_playback_preferred_secondary_audio", fallback: "Preferred Secondary Audio"),
+                        subtitle: L10n.string(
+                            "tvos_playback_preferred_secondary_audio_subtitle",
+                            fallback: "Language prioritized when picking a secondary audio source"
+                        ),
+                        value: secondaryAudioLanguageSummary,
+                        accentColor: accentColor
+                    ) {
+                        onSecondaryAudioLanguage()
+                    }
+                    .focused(languageFocus, equals: .secondaryAudio)
 
-                SettingsToggleRow(
-                    title: L10n.string(
-                        "tvos_playback_prioritize_secondary_audio_language",
-                        fallback: "Prioritize Audio Language in Secondary Sources"
-                    ),
-                    subtitle: L10n.string(
-                        "tvos_playback_prioritize_secondary_audio_language_subtitle",
-                        fallback: "Place sources matching your preferred secondary audio language at the top instead of sorting by video quality first"
-                    ),
-                    isOn: $prioritizeSecondaryAudioLanguage,
-                    accentColor: accentColor
-                )
+                    SettingsToggleRow(
+                        title: L10n.string(
+                            "tvos_playback_prioritize_secondary_audio_language",
+                            fallback: "Prioritize Audio Language in Secondary Sources"
+                        ),
+                        subtitle: L10n.string(
+                            "tvos_playback_prioritize_secondary_audio_language_subtitle",
+                            fallback: "Place sources matching your preferred secondary audio language at the top instead of sorting by video quality first"
+                        ),
+                        isOn: $prioritizeSecondaryAudioLanguage,
+                        accentColor: accentColor
+                    )
+                }
 
                 SettingsActionRow(
                     title: L10n.string(
@@ -14888,37 +17231,55 @@ private struct PlaybackSettingsView: View {
                     accentColor: accentColor
                 )
 
-                SettingsToggleRow(
-                    title: L10n.string("tvos_playback_prefer_external_subtitles", fallback: "Prefer External Subtitles"),
-                    subtitle: L10n.string(
-                        "tvos_playback_prefer_external_subtitles_subtitle",
-                        fallback: "Prefer add-on subtitles over embedded file subtitles when matching your preferred language"
-                    ),
-                    isOn: $preferExternalSubtitles,
-                    accentColor: accentColor
-                )
+                if !essentialModeEnabled {
+                    SettingsToggleRow(
+                        title: L10n.string("tvos_playback_prefer_external_subtitles", fallback: "Prefer External Subtitles"),
+                        subtitle: L10n.string(
+                            "tvos_playback_prefer_external_subtitles_subtitle",
+                            fallback: "Prefer add-on subtitles over embedded file subtitles when matching your preferred language"
+                        ),
+                        isOn: $preferExternalSubtitles,
+                        accentColor: accentColor
+                    )
 
-                SettingsChoiceRow(
-                    title: L10n.string("tvos_playback_preferred_subtitle_format", fallback: "Preferred Subtitle Format"),
-                    subtitle: L10n.string(
-                        "tvos_playback_preferred_subtitle_format_subtitle",
-                        fallback: "Prefer a subtitle format when multiple tracks match your language. Falls back if unavailable."
-                    ),
-                    selection: $preferredSubtitleFormat,
-                    options: SubtitleFormatPreference.allCases.map(\.rawValue),
-                    optionLabels: Dictionary(
-                        uniqueKeysWithValues: SubtitleFormatPreference.allCases.map { ($0.rawValue, $0.displayTitle) }
-                    ),
-                    accentColor: accentColor
-                )
+                    SettingsChoiceRow(
+                        title: L10n.string("tvos_playback_preferred_subtitle_format", fallback: "Preferred Subtitle Format"),
+                        subtitle: L10n.string(
+                            "tvos_playback_preferred_subtitle_format_subtitle",
+                            fallback: "Prefer a subtitle format when multiple tracks match your language. Falls back if unavailable."
+                        ),
+                        selection: $preferredSubtitleFormat,
+                        options: SubtitleFormatPreference.allCases.map(\.rawValue),
+                        optionLabels: Dictionary(
+                            uniqueKeysWithValues: SubtitleFormatPreference.allCases.map { ($0.rawValue, $0.displayTitle) }
+                        ),
+                        accentColor: accentColor
+                    )
 
-                SettingsOptionRow(
-                    title: L10n.string("tvos_settings_ass_ssa_override", fallback: "ASS/SSA Override"),
-                    subtitle: L10n.string("tvos_settings_ass_ssa_override_subtitle", fallback: "Off preserves authored styling and positioning. Strip forces dialogue into app style. Scale keeps layout with size adjust. Force applies style aggressively."),
-                    selection: $assOverrideMode,
-                    options: assModes,
-                    accentColor: accentColor
-                )
+                    SettingsOptionRow(
+                        title: L10n.string("tvos_settings_ass_ssa_override", fallback: "ASS/SSA Override"),
+                        subtitle: L10n.string("tvos_settings_ass_ssa_override_subtitle", fallback: "Off preserves authored styling and positioning. Strip forces dialogue into app style. Scale keeps layout with size adjust. Force applies style aggressively."),
+                        selection: $assOverrideMode,
+                        options: assModes,
+                        accentColor: accentColor
+                    )
+
+                    GeneratedSubtitlesSettingsRow(accentColor: accentColor)
+
+                    SettingsChoiceRow(
+                        title: L10n.string("tvos_settings_secondary_subtitle_position", fallback: "Secondary Subtitle Position"),
+                        subtitle: L10n.string(
+                            "tvos_settings_secondary_subtitle_position_subtitle",
+                            fallback: "Where the secondary subtitle track appears when two tracks are active. Auto uses bottom when primary is ASS Signs & Songs and top when primary is dialogue."
+                        ),
+                        selection: $secondarySubtitlePosition,
+                        options: DualSubtitlePosition.allCases.map(\.rawValue),
+                        optionLabels: Dictionary(
+                            uniqueKeysWithValues: DualSubtitlePosition.allCases.map { ($0.rawValue, $0.displayTitle) }
+                        ),
+                        accentColor: accentColor
+                    )
+                }
             }
 
         }
@@ -14938,6 +17299,7 @@ private struct PlaybackSettingsView: View {
                 playerEngine = canonical
             }
         }
+        .settingsSearchPage(.playerButtons, isPresented: $showingPlayerButtonSettings)
         .fullScreenCover(isPresented: $showingPlayerButtonSettings) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_playback_player_buttons", fallback: "Player Buttons"),
@@ -14953,11 +17315,13 @@ private struct PlaybackSettingsView: View {
                     playerShowSources: $playerShowSources,
                     playerShowSubtitles: $playerShowSubtitles,
                     playerShowAudio: $playerShowAudio,
-                    playerShowSpeed: $playerShowSpeed
+                    playerShowSpeed: $playerShowSpeed,
+                    playerShowEngineSwitch: $playerShowEngineSwitch
                 )
             }
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.inSightSections, isPresented: $showingInSightSectionsSettings)
         .fullScreenCover(isPresented: $showingInSightSectionsSettings) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_settings_insight_sections", fallback: "InSight Sections"),
@@ -14973,12 +17337,13 @@ private struct PlaybackSettingsView: View {
             }
             .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.audioVideoProcessing, isPresented: $showingAudioVideoProcessingSettings)
         .fullScreenCover(isPresented: $showingAudioVideoProcessingSettings) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("tvos_settings_audio_video_processing", fallback: "Audio & Video Processing"),
                 subtitle: L10n.string(
                     "tvos_settings_audio_video_processing_manage_subtitle",
-                    fallback: "Advanced audio and video rendering, HDR/FEL reshaping, upscaling, and disk caching"
+                    fallback: "Audio and video processing settings apply to AetherEngine only (MPVKit does not support them). Disk cache applies to all engines."
                 )
             ) {
                 AudioVideoProcessingSettingsSection(accentColor: accentColor)
@@ -14988,7 +17353,7 @@ private struct PlaybackSettingsView: View {
     }
 
     private var visiblePlayerButtonCount: Int {
-        [playerShowPiP, playerShowEpisodes, playerShowSources, playerShowSubtitles, playerShowAudio, playerShowSpeed]
+        [playerShowPiP, playerShowEpisodes, playerShowSources, playerShowSubtitles, playerShowAudio, playerShowSpeed, playerShowEngineSwitch]
             .filter { $0 }
             .count
     }
@@ -15000,15 +17365,19 @@ private struct PlaybackSettingsView: View {
     }
 
     private var audioLanguageSummary: String {
-        SubtitleLanguagePreferences.audioSettingsOptions.contains(audioLanguage)
+        let resolved = (SubtitleLanguagePreferences.audioSettingsOptions.contains(audioLanguage)
+            || SubtitleLanguagePreferences.legacyLanguageNames.contains(where: { $0.caseInsensitiveCompare(audioLanguage) == .orderedSame }))
             ? audioLanguage
             : "System"
+        return SubtitleLanguagePreferences.localizedOptionName(resolved)
     }
 
     private var secondaryAudioLanguageSummary: String {
-        SubtitleLanguagePreferences.secondaryAudioSettingsOptions.contains(secondaryAudioLanguage)
+        let resolved = (SubtitleLanguagePreferences.secondaryAudioSettingsOptions.contains(secondaryAudioLanguage)
+            || SubtitleLanguagePreferences.legacyLanguageNames.contains(where: { $0.caseInsensitiveCompare(secondaryAudioLanguage) == .orderedSame }))
             ? secondaryAudioLanguage
             : SubtitleLanguagePreferences.secondaryAudioDefaultOption
+        return SubtitleLanguagePreferences.localizedOptionName(resolved)
     }
 
     private var trailerSourceOptions: [String] {
@@ -15069,10 +17438,74 @@ private struct PlaybackSettingsView: View {
             primary: subtitleLanguage,
             secondary: subtitleLanguageSecondary,
             tertiary: subtitleLanguageTertiary
-        )
+        ).map(SubtitleLanguagePreferences.localizedOptionName)
         guard !ordered.isEmpty else { return L10n.string("tvos_settings_system", fallback: "System") }
         guard ordered.count > 2 else { return ordered.joined(separator: ", ") }
         return "\(ordered[0]), \(ordered[1]) +\(ordered.count - 2)"
+    }
+}
+
+@MainActor
+struct GeneratedSubtitlesSettingsRow: View {
+    let accentColor: Color
+
+    @ObservedObject private var modelStore = SpeechModelStore.shared
+    @AppStorage(SettingsKey.generatedSubtitlesFallback) private var generatedSubtitlesFallback = false
+    @AppStorage(SettingsKey.generatedSubtitlesModelQuality) private var modelQualityRaw = SpeechModelQuality.standard.rawValue
+
+    private var selectedQuality: SpeechModelQuality {
+        SpeechModelQuality(rawValue: modelQualityRaw) ?? .standard
+    }
+
+    private var subtitleText: String {
+        let base = L10n.format(
+            "tvos_settings_generated_subtitles_subtitle_sized",
+            fallback: "On-device English speech-to-text subtitles for English audio when no English dialogue track exists (%@ download on first use, AetherEngine only).",
+            selectedQuality.approxDownloadSizeLabel
+        )
+        guard generatedSubtitlesFallback || modelStore.state != .absent else { return base }
+        return "\(base) " + L10n.format("tvos_settings_generated_subtitles_status", fallback: "Status: %@", modelStore.statusText)
+    }
+
+    var body: some View {
+        Group {
+            SettingsToggleRow(
+                title: L10n.string("tvos_settings_generated_subtitles", fallback: "Generated Subtitles (English)"),
+                subtitle: subtitleText,
+                isOn: Binding(
+                    get: { generatedSubtitlesFallback },
+                    set: { newValue in
+                        generatedSubtitlesFallback = newValue
+                        SpeechModelStore.shared.setQuality(selectedQuality, prepareIfNeeded: newValue)
+                    }
+                ),
+                accentColor: accentColor
+            )
+
+            SettingsChoiceRow(
+                title: L10n.string("tvos_settings_generated_subtitles_model", fallback: "Generated Subtitles Model"),
+                subtitle: L10n.string(
+                    "tvos_settings_generated_subtitles_model_subtitle",
+                    fallback: "Standard (110M, ~230 MB) is fastest and uses less memory. High Accuracy (Ultra, ~630 MB) reduces misheard words on Apple TV 4K."
+                ),
+                selection: Binding(
+                    get: { selectedQuality.rawValue },
+                    set: { newValue in
+                        modelQualityRaw = newValue
+                        let quality = SpeechModelQuality(rawValue: newValue) ?? .standard
+                        SpeechModelStore.shared.setQuality(quality, prepareIfNeeded: generatedSubtitlesFallback)
+                    }
+                ),
+                options: SpeechModelQuality.allCases.map(\.rawValue),
+                optionLabels: Dictionary(
+                    uniqueKeysWithValues: SpeechModelQuality.allCases.map { ($0.rawValue, $0.displayTitle) }
+                ),
+                accentColor: accentColor
+            )
+        }
+        .onAppear {
+            SpeechModelStore.shared.setQuality(selectedQuality, prepareIfNeeded: false)
+        }
     }
 }
 
@@ -15083,6 +17516,8 @@ private struct AudioVideoProcessingSettingsSection: View {
     @AppStorage(SettingsKey.trueHDSpatialAudio) private var trueHDSpatialAudio = SpatialAudioSettings.defaultEnabled
     @AppStorage(SettingsKey.trueHDSpatialAudioLayout) private var trueHDSpatialAudioLayout = SpatialAudioSettings.defaultLayout.rawValue
     @AppStorage(SettingsKey.losslessAudioBridge) private var losslessAudioBridge = false
+    @AppStorage(SettingsKey.hdmiBitstreamPassthrough) private var hdmiBitstreamPassthrough = "off"
+    @AppStorage(SettingsKey.hdmiBitstreamDTSHDHighBitRate) private var hdmiBitstreamDTSHDHighBitRate = false
     @AppStorage(SettingsKey.preserveSubwooferBassInStereo) private var preserveSubwooferBassInStereo = false
     @AppStorage(SettingsKey.loudnessNormalizer) private var loudnessNormalizer = false
     @AppStorage(SettingsKey.loudnessTargetPreset) private var loudnessTargetPreset = "standard"
@@ -15094,8 +17529,11 @@ private struct AudioVideoProcessingSettingsSection: View {
     @AppStorage(SettingsKey.dolbyVisionOnHDR10Mode) private var dolbyVisionOnHDR10Mode = "hdr10PlusFirst"
     @AppStorage(SettingsKey.lowResUpscaling) private var lowResUpscaling = AetherPlaybackController.defaultUpscalingEnabled
     @AppStorage(SettingsKey.upscaleScaler) private var upscaleScaler = "smart"
+    @AppStorage(SettingsKey.upscaleLanczosMode) private var upscaleLanczosMode = "off"
     @AppStorage(SettingsKey.hdr10ToneMapTargetPeakNits) private var hdr10ToneMapTargetPeakNits = "off"
+    @AppStorage(SettingsKey.progressiveDeinterlacing) private var progressiveDeinterlacing = AetherPlaybackController.defaultProgressiveDeinterlacingEnabled
     @AppStorage(SettingsKey.softwarePathHardwareDecode) private var softwarePathHardwareDecode = false
+    @AppStorage(SettingsKey.fastVODStart) private var fastVODStart = AetherPlaybackController.defaultFastVODStartEnabled
     @AppStorage(SettingsKey.hybridDiskCacheEnabled) private var hybridDiskCacheEnabled = false
     @AppStorage(SettingsKey.hybridDiskCacheLimitGB) private var hybridDiskCacheLimitGB = 20
 
@@ -15105,9 +17543,11 @@ private struct AudioVideoProcessingSettingsSection: View {
     @State private var videoCacheSizeBytes: Int64?
 
     private let spatialAudioOptions = ["off"] + SpatialSpeakerLayout.allCases.map(\.rawValue)
+    private let hdmiBitstreamPassthroughModes = ["off", "compressed", "truehd", "lossless"]
     private let dualLayerRoutes = ["softwareHost", "avPlayerOutput"]
     private let dolbyVisionOnHDR10Modes = ["hdr10PlusFirst", "on", "off"]
     private let upscaleScalers = ["smart", "lineArt", "automatic", "off"]
+    private let ewaLanczosModes = ["off", "ewaLanczos", "ewaLanczosSharp", "ewaLanczos4Sharpest"]
     private let hdr10ToneMapTargets = ["off", "300", "400", "600", "800", "1000", "1500"]
     private let loudnessTargetPresets = ["standard", "night", "boost"]
     private let binauralAudioModes = ["off", "headphones", "always"]
@@ -15119,14 +17559,14 @@ private struct AudioVideoProcessingSettingsSection: View {
                 title: L10n.string("tvos_settings_audio_processing", fallback: "Audio Processing"),
                 subtitle: L10n.string(
                     "tvos_settings_audio_processing_subtitle",
-                    fallback: "Spatial audio, lossless audio bridge, bass downmixing, and loudness normalization"
+                    fallback: "AetherEngine only (unsupported by MPVKit). Spatial audio, lossless audio bridge, bass downmixing, and loudness normalization."
                 )
             ) {
                 SettingsOptionRow(
                     title: L10n.string("tvos_settings_truehd_spatial_audio", fallback: "Atmos & DTS:X Spatial Audio (Beta)"),
                     subtitle: L10n.string(
                         "tvos_settings_truehd_spatial_audio_subtitle",
-                        fallback: "Renders TrueHD Atmos and DTS:X to your speaker layout. HDMI and other direct outputs use lossless 24-bit LPCM. AirPlay uses lossy APAC. Requires AetherEngine and tvOS 26+. Applies to the next playback."
+                        fallback: "Renders TrueHD Atmos and DTS:X to your speaker layout. HDMI and other direct outputs use lossless 24-bit LPCM. AirPlay uses lossy APAC. Requires tvOS 26+. Applies to the next playback."
                     ),
                     selection: Binding(
                         get: {
@@ -15163,11 +17603,70 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_lossless_audio_bridge_subtitle",
-                        fallback: "AetherEngine only. Transcodes non-streamable surround audio (TrueHD, DTS-HD MA, Opus) to 24-bit 7.1 LPCM for AVRs and eARC soundbars. Off uses 5.1 Dolby Digital Plus for ARC compatibility."
+                        fallback: "Transcodes non-streamable surround audio (TrueHD, DTS-HD MA, Opus) to 24-bit 7.1 LPCM for AVRs and eARC soundbars. Off uses 5.1 Dolby Digital Plus for ARC compatibility."
                     ),
                     isOn: $losslessAudioBridge,
                     accentColor: accentColor
                 )
+
+                SettingsOptionRow(
+                    title: L10n.string(
+                        "tvos_settings_hdmi_bitstream_passthrough",
+                        fallback: "HDMI Bitstream Passthrough (Experimental)"
+                    ),
+                    subtitle: L10n.string(
+                        "tvos_settings_hdmi_bitstream_passthrough_subtitle",
+                        fallback: "Sends undecoded IEC 61937 bitstreams over HDMI when tvOS Continuous Audio Connection is off. Compressed sends AC-3, E-AC-3 Atmos, and DTS core; TrueHD + Compressed adds TrueHD without DTS-HD (for Sonos); Lossless adds DTS-HD MA and DTS:X. Applies next playback."
+                    ),
+                    selection: Binding(
+                        get: {
+                            hdmiBitstreamPassthroughModes.contains(hdmiBitstreamPassthrough)
+                                ? hdmiBitstreamPassthrough
+                                : "off"
+                        },
+                        set: { newValue in
+                            hdmiBitstreamPassthrough = newValue
+                        }
+                    ),
+                    options: hdmiBitstreamPassthroughModes,
+                    accentColor: accentColor,
+                    optionLabel: { mode in
+                        switch mode {
+                        case "compressed":
+                            return L10n.string(
+                                "tvos_settings_hdmi_bitstream_compressed",
+                                fallback: "Compressed (AC-3 / E-AC-3 / DTS)"
+                            )
+                        case "truehd":
+                            return L10n.string(
+                                "tvos_settings_hdmi_bitstream_truehd",
+                                fallback: "TrueHD + Compressed (No DTS-HD)"
+                            )
+                        case "lossless":
+                            return L10n.string(
+                                "tvos_settings_hdmi_bitstream_lossless",
+                                fallback: "Lossless (+ TrueHD / DTS-HD)"
+                            )
+                        default:
+                            return L10n.string("tvos_settings_upscale_off", fallback: "Off")
+                        }
+                    }
+                )
+
+                if hdmiBitstreamPassthrough == "lossless" {
+                    SettingsToggleRow(
+                        title: L10n.string(
+                            "tvos_settings_hdmi_bitstream_dtshd_hbr",
+                            fallback: "DTS-HD High Bit Rate (8-Channel)"
+                        ),
+                        subtitle: L10n.string(
+                            "tvos_settings_hdmi_bitstream_dtshd_hbr_subtitle",
+                            fallback: "Sends DTS-HD MA and DTS:X over 8-channel 192 kHz PCM (HDMI HBR) instead of stereo so high-bitrate DTS:X peaks fit whole. Helps Samsung Q990 soundbars; may play as noise on Denon AVRs. Applies next playback."
+                        ),
+                        isOn: $hdmiBitstreamDTSHDHighBitRate,
+                        accentColor: accentColor
+                    )
+                }
 
                 SettingsToggleRow(
                     title: L10n.string(
@@ -15176,7 +17675,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_preserve_subwoofer_bass_subtitle",
-                        fallback: "AetherEngine only. When downmixing surround (5.1/7.1) to stereo for soundbars, headphones, or 2.1 systems, folds the LFE subwoofer channel into stereo instead of discarding it."
+                        fallback: "When downmixing surround (5.1/7.1) to stereo for soundbars, headphones, or 2.1 systems, folds the LFE subwoofer channel into stereo instead of discarding it."
                     ),
                     isOn: $preserveSubwooferBassInStereo,
                     accentColor: accentColor
@@ -15189,7 +17688,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_loudness_normalizer_subtitle",
-                        fallback: "AetherEngine only. Automatically lifts quiet audio and dialogue up to +18 dB using real-time EBU R128 integrated loudness tracking without latency or distortion."
+                        fallback: "Automatically lifts quiet audio and dialogue up to +18 dB using real-time EBU R128 integrated loudness tracking without latency or distortion."
                     ),
                     isOn: $loudnessNormalizer,
                     accentColor: accentColor
@@ -15225,7 +17724,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_binaural_audio_subtitle",
-                        fallback: "AetherEngine only. Renders 5.1, 7.1, and Atmos/DTS:X into 2-channel binaural HRTF stereo for headphones. Headphones Only activates automatically for standard Bluetooth or wired headphones and leaves native Spatial Audio (e.g. AirPods) untouched."
+                        fallback: "Renders 5.1, 7.1, and Atmos/DTS:X into 2-channel binaural HRTF stereo for headphones. Headphones Only activates automatically for standard Bluetooth or wired headphones and leaves native Spatial Audio (e.g. AirPods) untouched."
                     ),
                     selection: $binauralAudio,
                     options: binauralAudioModes,
@@ -15247,7 +17746,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                 title: L10n.string("tvos_settings_video_processing", fallback: "Video Processing"),
                 subtitle: L10n.string(
                     "tvos_settings_video_processing_subtitle",
-                    fallback: "Profile 7 Dolby Vision FEL, dynamic curves, and intelligent upscaling"
+                    fallback: "AetherEngine only (unsupported by MPVKit). Profile 7 Dolby Vision FEL, HDR tone mapping, and intelligent upscaling."
                 )
             ) {
                 SettingsToggleRow(
@@ -15257,7 +17756,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_prefer_dual_layer_dolby_vision_subtitle",
-                        fallback: "AetherEngine only. When off, Profile 7 FEL uses native hardware decoding with fast single-layer conversion. Turn on for full pixel-level dual-layer composition. Applies next playback."
+                        fallback: "When off, Profile 7 FEL uses native hardware decoding with fast single-layer conversion. Turn on for full pixel-level dual-layer composition. Applies next playback."
                     ),
                     isOn: Binding(
                         get: { preferDualLayerDolbyVision },
@@ -15303,7 +17802,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_folds_dolby_vision_fel_subtitle",
-                        fallback: "AetherEngine only. On (default) folds Profile 7 FEL enhancement-layer luma curves scene-by-scene into the Profile 8.1 RPU on the native route. Off uses plain Profile 8.1 conversion for faster seeks on 4K remuxes."
+                        fallback: "On (default) folds Profile 7 FEL enhancement-layer luma curves scene-by-scene into the Profile 8.1 RPU on the native route. Off uses plain Profile 8.1 conversion for faster seeks on 4K remuxes."
                     ),
                     isOn: $foldsDolbyVisionFEL,
                     accentColor: accentColor
@@ -15316,7 +17815,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_profile7_hdr10_base_layer_subtitle",
-                        fallback: "AetherEngine only. Plays Dolby Vision Profile 7 rips (UHD Blu-ray) as their HDR10 base layer while keeping Dolby Vision enabled for Profile 8.1, 8.4, 5, and 10.x titles. Applies next playback."
+                        fallback: "Plays Dolby Vision Profile 7 rips (UHD Blu-ray) as their HDR10 base layer while keeping Dolby Vision enabled for Profile 8.1, 8.4, 5, and 10.x titles. Applies next playback."
                     ),
                     isOn: $profile7HDR10BaseLayer,
                     accentColor: accentColor
@@ -15330,11 +17829,11 @@ private struct AudioVideoProcessingSettingsSection: View {
                     subtitle: displayHasDolbyVision
                         ? L10n.string(
                             "tvos_settings_dv_on_hdr10_displays_dv_tv_subtitle",
-                            fallback: "AetherEngine only. Your display supports Dolby Vision natively, so this setting is not needed."
+                            fallback: "Your display supports Dolby Vision natively, so this setting is not needed."
                         )
                         : L10n.string(
                             "tvos_settings_dv_on_hdr10_displays_subtitle",
-                            fallback: "AetherEngine only. On HDR10-only TVs (such as Samsung), applies Dolby Vision dynamic metadata through Apple TV instead of falling back to static HDR10. HDR10+ First (default) preserves native HDR10+ when present. Applies next playback."
+                            fallback: "On HDR10-only TVs (such as Samsung), applies Dolby Vision dynamic metadata through Apple TV instead of falling back to static HDR10. HDR10+ First (default) preserves native HDR10+ when present. Applies next playback."
                         ),
                     selection: Binding(
                         get: {
@@ -15366,7 +17865,7 @@ private struct AudioVideoProcessingSettingsSection: View {
                     title: L10n.string("tvos_settings_upscale_scaler", fallback: "Upscaling Mode"),
                     subtitle: L10n.string(
                         "tvos_settings_upscale_scaler_subtitle",
-                        fallback: "AetherEngine only. Auto applies Anime4K to animation, MetalFX below 1080p, and Lanczos-3 for 1080p SDR movies & TV shows. You can also force a specific engine or turn upscaling off."
+                        fallback: "Auto applies Anime4K to animation, MetalFX below 1080p, and Lanczos-3 for 1080p SDR movies & TV shows. You can also force a specific engine or turn upscaling off."
                     ),
                     selection: Binding(
                         get: {
@@ -15400,11 +17899,47 @@ private struct AudioVideoProcessingSettingsSection: View {
                     }
                 )
 
+                let ewaLanczosAvailable = lowResUpscaling && upscaleScaler != "off" && upscaleScaler != "lineArt"
+                SettingsOptionRow(
+                    title: L10n.string("tvos_settings_upscale_ewa_lanczos", fallback: "EWA Lanczos Upscaling"),
+                    subtitle: L10n.string(
+                        "tvos_settings_upscale_ewa_lanczos_subtitle",
+                        fallback: "Uses radial EWA Lanczos instead of standard Lanczos-3 when upscaling 720p or 1080p SDR video to 4K to smooth diagonal stair-stepping. Automatically falls back to standard Lanczos-3 if GPU time runs high. Applies next playback."
+                    ),
+                    selection: Binding(
+                        get: {
+                            guard ewaLanczosAvailable else { return "off" }
+                            return ewaLanczosModes.contains(upscaleLanczosMode)
+                                ? upscaleLanczosMode
+                                : "off"
+                        },
+                        set: { newValue in
+                            upscaleLanczosMode = newValue
+                        }
+                    ),
+                    options: ewaLanczosModes,
+                    accentColor: accentColor,
+                    optionLabel: { mode in
+                        switch mode {
+                        case "ewaLanczos":
+                            return L10n.string("tvos_settings_upscale_ewa_balanced", fallback: "Balanced (EWA Lanczos)")
+                        case "ewaLanczosSharp":
+                            return L10n.string("tvos_settings_upscale_ewa_sharp", fallback: "Sharp (EWA Sharp)")
+                        case "ewaLanczos4Sharpest":
+                            return L10n.string("tvos_settings_upscale_ewa_sharpest", fallback: "Sharpest (4-Tap)")
+                        default:
+                            return L10n.string("tvos_settings_upscale_ewa_off", fallback: "Off (Standard Lanczos-3)")
+                        }
+                    }
+                )
+                .disabled(!ewaLanczosAvailable)
+                .opacity(ewaLanczosAvailable ? 1 : 0.46)
+
                 SettingsOptionRow(
                     title: L10n.string("tvos_settings_hdr10_tone_mapping", fallback: "HDR10 Tone Mapping (BT.2390)"),
                     subtitle: L10n.string(
                         "tvos_settings_hdr10_tone_mapping_subtitle",
-                        fallback: "AetherEngine only (tvOS 26+). Maps high-nit HDR10 masters to your TV's peak brightness and rewrites HDR10 metadata so the TV does not dim midtones. Skips Dolby Vision and HDR10+; uses software output (E-AC-3 Atmos plays as surround bed). Applies next playback."
+                        fallback: "Requires tvOS 26+. Maps high-nit HDR10 masters to your TV's peak brightness and rewrites HDR10 metadata so the TV does not dim midtones. Skips Dolby Vision and HDR10+; uses software output (E-AC-3 Atmos plays as surround bed). Applies next playback."
                     ),
                     selection: Binding(
                         get: {
@@ -15431,12 +17966,25 @@ private struct AudioVideoProcessingSettingsSection: View {
 
                 SettingsToggleRow(
                     title: L10n.string(
+                        "tvos_settings_progressive_deinterlacing",
+                        fallback: "Progressive-Aware Deinterlacing"
+                    ),
+                    subtitle: L10n.string(
+                        "tvos_settings_progressive_deinterlacing_subtitle",
+                        fallback: "Weaves progressive frames carried inside 1080i or 480i interlaced streams to keep full vertical detail on A14+ Apple TVs, while still deinterlacing true motion. Applies next playback."
+                    ),
+                    isOn: $progressiveDeinterlacing,
+                    accentColor: accentColor
+                )
+
+                SettingsToggleRow(
+                    title: L10n.string(
                         "tvos_settings_sw_path_hw_decode",
                         fallback: "Hardware Decode on Software Path (Experimental)"
                     ),
                     subtitle: L10n.string(
                         "tvos_settings_sw_path_hw_decode_subtitle",
-                        fallback: "AetherEngine only. Uses VideoToolbox hardware decoding for H.264 and HEVC when playback takes the software path (for ASS styling, deinterlacing, or custom color processing). Falls back to CPU if unsupported. Applies next playback."
+                        fallback: "Uses VideoToolbox hardware decoding for H.264 and HEVC when playback takes the software path (for ASS styling, deinterlacing, or custom color processing). Falls back to CPU if unsupported. Applies next playback."
                     ),
                     isOn: $softwarePathHardwareDecode,
                     accentColor: accentColor
@@ -15450,6 +17998,16 @@ private struct AudioVideoProcessingSettingsSection: View {
                     fallback: "Persistent stream cache on Apple TV SSD for instant seeks and rewinds"
                 )
             ) {
+                SettingsToggleRow(
+                    title: L10n.string("tvos_settings_fast_vod_start", fallback: "Fast VOD Start & Seeking"),
+                    subtitle: L10n.string(
+                        "tvos_settings_fast_vod_start_subtitle",
+                        fallback: "Starts and seeks remote movies and shows sooner using shorter segment cuts, prompt start once buffered faster than real time, larger MKV index prefetch, and bounded resume reads (AetherEngine only)."
+                    ),
+                    isOn: $fastVODStart,
+                    accentColor: accentColor
+                )
+
                 SettingsToggleRow(
                     title: L10n.string("tvos_settings_hybrid_disk_cache", fallback: "Hybrid Disk Cache"),
                     subtitle: L10n.string(
@@ -15539,6 +18097,7 @@ private struct PlayerButtonsSettingsSection: View {
     @Binding var playerShowSubtitles: Bool
     @Binding var playerShowAudio: Bool
     @Binding var playerShowSpeed: Bool
+    @Binding var playerShowEngineSwitch: Bool
 
     @State private var buttons: [TVPlayerButton] = TVPlayerButtonOrder.currentOrder()
     @FocusState private var focusedButtonID: String?
@@ -15548,7 +18107,7 @@ private struct PlayerButtonsSettingsSection: View {
             title: L10n.string("tvos_settings_player_transport_controls", fallback: "Transport Controls"),
             subtitle: L10n.string(
                 "tvos_settings_player_transport_controls_subtitle",
-                fallback: "Enable and order the PiP, Episodes, Sources, Subtitles, Audio, and Speed buttons."
+                fallback: "Enable and order the PiP, Episodes, Sources, Subtitles, Audio, Speed, and Engine Switch buttons."
             )
         ) {
             SettingsActionRow(
@@ -15640,6 +18199,7 @@ private struct PlayerButtonsSettingsSection: View {
         case .subtitles: return playerShowSubtitles
         case .audio: return playerShowAudio
         case .speed: return playerShowSpeed
+        case .engine: return playerShowEngineSwitch
         }
     }
 
@@ -15651,6 +18211,7 @@ private struct PlayerButtonsSettingsSection: View {
         case .subtitles: playerShowSubtitles.toggle()
         case .audio: playerShowAudio.toggle()
         case .speed: playerShowSpeed.toggle()
+        case .engine: playerShowEngineSwitch.toggle()
         }
     }
 
@@ -15668,6 +18229,8 @@ private struct PlayerButtonsSettingsSection: View {
             return L10n.string("tvos_settings_player_audio_subtitle", fallback: "Show the native audio and sound adjustments button in player controls")
         case .speed:
             return L10n.string("tvos_settings_player_speed_subtitle", fallback: "Show the quick playback speed button in player controls")
+        case .engine:
+            return L10n.string("tvos_settings_player_engine_switch_subtitle", fallback: "Show a quick playback engine switch button (AetherEngine / MPVKit) in player controls")
         }
     }
 
@@ -15678,6 +18241,7 @@ private struct PlayerButtonsSettingsSection: View {
         playerShowSubtitles = true
         playerShowAudio = true
         playerShowSpeed = true
+        playerShowEngineSwitch = false
         TVPlayerButtonOrder.resetToDefaults()
         reload()
     }
@@ -16185,6 +18749,7 @@ struct SubtitleStyleEditor: View {
             }
             onChange?()
         }
+        .settingsSearchPage(.customFonts, isPresented: $showingCustomFonts)
         .sheet(isPresented: $showingCustomFonts) {
             CustomSubtitleFontsSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -16192,6 +18757,7 @@ struct SubtitleStyleEditor: View {
         .onReceive(NotificationCenter.default.publisher(for: SubtitleStylePresetStore.presetsChangedNotification).receive(on: RunLoop.main)) { _ in
             presetsRevision &+= 1
         }
+        .settingsSearchPage(.subtitlePresets, isPresented: $showingPresetsSheet)
         .fullScreenCover(isPresented: $showingPresetsSheet) {
             SettingsFeatureSettingsSheet(
                 title: L10n.string("subtitle_style_presets", fallback: "Presets"),
@@ -16217,7 +18783,9 @@ struct SubtitleStyleEditor: View {
         return VStack(alignment: .leading, spacing: 22) {
             SettingsFeatureSummaryCard(
                 featureName: L10n.string("subtitle_style_presets", fallback: "Presets"),
-                status: "\(SubtitleStylePresetStore.shared.activePresetTitle(for: style)) · \(settingsCountSummary(allPresets.count, singular: "preset", plural: "presets"))",
+                status: "\(SubtitleStylePresetStore.shared.activePresetTitle(for: style)) · " + (allPresets.count == 1
+                    ? L10n.string("tvos_settings_presets_count_one", fallback: "1 preset")
+                    : L10n.format("tvos_settings_presets_count_other", fallback: "%d presets", allPresets.count)),
                 actionSubtitle: L10n.string("subtitle_style_presets_subtitle", fallback: "Create, reorder, rename, or delete preset styles"),
                 accentColor: accentColor,
                 isEntryAnchor: true
@@ -16592,6 +19160,9 @@ private struct SubtitleColorRow: View {
     let accentColor: Color
     var colors: [String] = SubtitlePalette.colors
 
+    /// The focused color, so a search can land on the chosen one.
+    @FocusState private var focusedHex: String?
+
     var body: some View {
         HStack(spacing: 20) {
             SettingsRowText(title: title, subtitle: subtitle)
@@ -16602,7 +19173,8 @@ private struct SubtitleColorRow: View {
                     SubtitleColorSwatchButton(
                         hex: hex,
                         isSelected: selection.caseInsensitiveCompare(hex) == .orderedSame,
-                        accentColor: accentColor
+                        accentColor: accentColor,
+                        focus: $focusedHex
                     ) {
                         selection = hex
                     }
@@ -16618,6 +19190,9 @@ private struct SubtitleColorRow: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
         )
+        .settingsSearchAnchor(title: title) {
+            focusedHex = colors.first { $0.caseInsensitiveCompare(selection) == .orderedSame } ?? colors.first
+        }
     }
 }
 
@@ -16625,9 +19200,11 @@ private struct SubtitleColorSwatchButton: View {
     let hex: String
     let isSelected: Bool
     let accentColor: Color
+    /// The row's focus: this swatch is focused when it holds `hex`.
+    let focus: FocusState<String?>.Binding
     let action: () -> Void
 
-    @FocusState private var isFocused: Bool
+    private var isFocused: Bool { focus.wrappedValue == hex }
 
     var body: some View {
         Button(action: action) {
@@ -16645,7 +19222,7 @@ private struct SubtitleColorSwatchButton: View {
                 )
         }
         .buttonStyle(PosterCardButtonStyle())
-        .focused($isFocused)
+        .focused(focus, equals: hex)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
         .scaleEffect(isFocused ? 1.18 : 1.0)
@@ -16849,8 +19426,8 @@ private struct LanguagePickerListRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
-                Text(language)
+            HStack(spacing: 12) {
+                Text(SubtitleLanguagePreferences.localizedOptionName(language))
                     .font(.system(size: 26, weight: .bold))
                     .foregroundColor(.white)
                     .lineLimit(1)
@@ -16890,6 +19467,7 @@ private struct AdvancedSettingsView: View {
     @AppStorage(PlaybackTimelineRecorder.enabledKey) private var timelineEnabled = false
     @State private var showingPlaybackHistory = false
     @AppStorage(SettingsKey.fastNavigation) private var fastNavigation = false
+    @AppStorage(SettingsKey.essentialModeEnabled) private var essentialModeEnabled = false
     @AppStorage(SettingsKey.playbackDiagnostics) private var playbackDiagnostics = false
     @AppStorage(SettingsKey.playbackDebug) private var playbackDebug = false
     @State private var isClearingCache = false
@@ -16899,9 +19477,33 @@ private struct AdvancedSettingsView: View {
     @State private var lastTrailerDiagnostic: String = TrailerPlaybackDiagnostics.shared.settingsSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            SettingsGroup(
-                title: L10n.string("advanced_section_performance", fallback: "Navigation"),
+        if essentialModeEnabled {
+            VStack(alignment: .leading, spacing: 22) {
+                SettingsGroup(
+                    title: L10n.string("experience_mode_section_title", fallback: "Experience Mode"),
+                    subtitle: L10n.string(
+                        "experience_mode_switch_to_advanced_header_subtitle",
+                        fallback: "Essential Mode hides layout customization, plugins, detailed playback tuning, and diagnostics."
+                    )
+                ) {
+                    SettingsActionRow(
+                        title: L10n.string("experience_mode_switch_to_advanced", fallback: "Switch to Advanced Mode"),
+                        subtitle: L10n.string(
+                            "experience_mode_switch_to_advanced_subtitle",
+                            fallback: "Show all Nuvio settings, layout editors, plugins, playback controls, and diagnostic tools."
+                        ),
+                        value: L10n.string("experience_mode_essential", fallback: "Essential"),
+                        accentColor: accentColor
+                    ) {
+                        essentialModeEnabled = false
+                    }
+                    .settingsEntryAnchor()
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 22) {
+                SettingsGroup(
+                    title: L10n.string("advanced_section_performance", fallback: "Navigation"),
                 subtitle: L10n.string(
                     "tvos_advanced_focus",
                     fallback: "Remote focus behavior for dense rows"
@@ -17058,12 +19660,13 @@ private struct AdvancedSettingsView: View {
                     action: resetSettings
                 )
             }
+            }
+            #if os(tvOS)
+            .fullScreenCover(isPresented: $showingPlaybackHistory) {
+                PlaybackDiagnosticHistoryView(accentColor: accentColor)
+            }
+            #endif
         }
-        #if os(tvOS)
-        .fullScreenCover(isPresented: $showingPlaybackHistory) {
-            PlaybackDiagnosticHistoryView(accentColor: accentColor)
-        }
-        #endif
     }
 
     private var cacheActionValue: String {
@@ -17105,6 +19708,7 @@ private struct AdvancedSettingsView: View {
         ProfileSettings.resetTrailerSoundPreference(in: defaults)
         defaults.removeObject(forKey: SettingsKey.homeCatalogDisabledAddonIDs)
         defaults.removeObject(forKey: SettingsKey.homeCatalogDisabledAddonNames)
+        AddonCatalogRemovalStore.clear(in: defaults)
         AISubtitleKeyStore.remove()
         Task { await AISubtitleTranslationCache.shared.removeAll(profileScope: ProfileSettings.activeProfileScope) }
     }
@@ -17169,6 +19773,7 @@ private struct AboutSettingsView: View {
                 ) {
                     showingSideloadUpdates = true
                 }
+                .settingsSearchPage(.sideloadUpdates, isPresented: $showingSideloadUpdates)
                 .sheet(isPresented: $showingSideloadUpdates) {
                     SideloadUpdatesSheet(accentColor: accentColor)
                         .environmentObject(atvloadlyService)
@@ -17519,15 +20124,15 @@ private struct LicensesAttributionsSheet: View {
             license: "LGPL-2.1-or-later; dav1d BSD-2; zimg WTFPL"
         ),
         LicenseEntry(
-            id: "swift-ass-renderer",
-            title: "SwiftAssRenderer 1.3.1",
-            body: "Renders authored ASS/SSA subtitles during AetherEngine playback. Source: github.com/mihai8804858/swift-ass-renderer.",
-            license: "MIT (renderer); libass ISC"
+            id: "swift-libass",
+            title: "SwiftLibass 1.5.0 (libass 0.17.3)",
+            body: "libass and its libraries, which draw authored ASS/SSA subtitles during AetherEngine playback. Source: github.com/mihai8804858/swift-libass. Nuvio's subtitle compositing is ported from SwiftAssRenderer (github.com/mihai8804858/swift-ass-renderer).",
+            license: "MIT (SwiftLibass, SwiftAssRenderer compositing); libass ISC"
         ),
         LicenseEntry(
             id: "mpvkit",
             title: L10n.string("tvos_settings_mpvkit_libmpv", fallback: "MPVKit / libmpv"),
-            body: "One-way compatibility fallback for dual-URL media, audio controls, ASS Scale, and streams AetherEngine cannot open.",
+            body: "One-way compatibility fallback for separate audio, audio amplification, and streams AetherEngine cannot open.",
             license: "GPL-2.0-or-later (libmpv) / project licenses"
         ),
         LicenseEntry(
@@ -17857,6 +20462,7 @@ private struct SMBRowButton: View {
         .buttonStyle(PosterCardButtonStyle())
         .focusEffectDisabledIfAvailable()
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .entryLockable()
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.5)
@@ -18245,6 +20851,7 @@ private struct JellyfinSettingsSection: View {
     @State private var editingServer: JellyfinServerConfig?
     @State private var isAddingServer = false
     @State private var syncingServer: JellyfinServerConfig?
+    @AppStorage(SettingsKey.jellyfinLocalRowEnabled) private var showsOnHome = true
 
     init(serverKind: JellyfinServerKind = .jellyfin, accentColor: Color) {
         self.serverKind = serverKind
@@ -18308,6 +20915,19 @@ private struct JellyfinSettingsSection: View {
                 accentColor: accentColor
             ) {
                 isAddingServer = true
+            }
+
+            if !filteredServers.isEmpty {
+                // One switch for both kinds: Home builds the Jellyfin and Emby rows together.
+                SettingsToggleRow(
+                    title: L10n.string("jellyfin_show_on_home", fallback: "Show on Home"),
+                    subtitle: L10n.string(
+                        "jellyfin_show_on_home_subtitle",
+                        fallback: "Show your Jellyfin and Emby libraries as rows on Home. Their streams keep working when this is off."
+                    ),
+                    isOn: $showsOnHome,
+                    accentColor: accentColor
+                )
             }
 
             ForEach(filteredServers) { server in
@@ -18930,9 +21550,11 @@ private struct PlexSettingsSection: View {
 
     @ObservedObject private var serverStore = PlexServerStore.shared
     @ObservedObject private var sessionManager = PlexSessionManager.shared
+    @ObservedObject private var collectionStore = PlexCollectionStore.shared
     @State private var isSigningIn = false
     @State private var isChoosingHomeUser = false
     @State private var syncingServer: PlexServerConfig?
+    @State private var collectionsSheetTarget: PlexCollectionsSheetTarget?
     @State private var refreshError: String?
     @AppStorage(SettingsKey.plexLocalRowEnabled) private var showsOnHome = true
 
@@ -19009,6 +21631,20 @@ private struct PlexSettingsSection: View {
                     accentColor: accentColor
                 )
 
+                SettingsActionRow(
+                    title: L10n.string("plex_collections_title", fallback: "Personal Collections"),
+                    subtitle: L10n.string(
+                        "plex_collections_subtitle",
+                        fallback: "Add personal Plex collections as rows on Home, rename them, and set their order"
+                    ),
+                    value: collectionStore.collections.isEmpty
+                        ? L10n.string("common_none", fallback: "None")
+                        : "\(collectionStore.collections.count)",
+                    accentColor: accentColor
+                ) {
+                    collectionsSheetTarget = PlexCollectionsSheetTarget(initialServerID: nil)
+                }
+
                 ForEach(serverStore.servers) { server in
                     PlexServerRow(
                         server: server,
@@ -19018,6 +21654,9 @@ private struct PlexSettingsSection: View {
                         onConnect: { Task { await sessionManager.connect(server) } },
                         onDisconnect: { sessionManager.disconnect(server) },
                         onSync: { syncingServer = server },
+                        onCollections: {
+                            collectionsSheetTarget = PlexCollectionsSheetTarget(initialServerID: server.id)
+                        },
                         onDelete: {
                             sessionManager.disconnect(server)
                             serverStore.remove(server.id)
@@ -19056,7 +21695,16 @@ private struct PlexSettingsSection: View {
             PlexLibrarySelectionSheet(server: server, accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .sheet(item: $collectionsSheetTarget) { target in
+            PlexCollectionsManagerSheet(accentColor: accentColor, initialServerID: target.initialServerID)
+                .modifier(ClearPresentationBackgroundIfAvailable())
+        }
     }
+}
+
+private struct PlexCollectionsSheetTarget: Identifiable {
+    let id = UUID()
+    let initialServerID: String?
 }
 
 private struct PlexServerRow: View {
@@ -19067,6 +21715,7 @@ private struct PlexServerRow: View {
     let onConnect: () -> Void
     let onDisconnect: () -> Void
     let onSync: () -> Void
+    let onCollections: () -> Void
     let onDelete: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -19110,6 +21759,12 @@ private struct PlexServerRow: View {
                     accentColor: accentColor,
                     enabled: connectionState.isConnected,
                     action: onSync
+                )
+                SMBRowButton(
+                    title: "Collections",
+                    accentColor: accentColor,
+                    enabled: connectionState.isConnected,
+                    action: onCollections
                 )
                 Spacer()
                 SMBDeleteButton(action: onDelete)
@@ -19501,6 +22156,494 @@ private struct PlexLibrarySelectionSheet: View {
     }
 }
 
+private enum PlexCollectionsManagerFocus: Hashable {
+    case syncAll
+    case refreshBrowse
+    case homeRow(String)
+    case browseRow(String)
+    case close
+}
+
+/// Browse personal collections on connected Plex servers, add them as Home
+/// Screen rows, customize their titles and ordering, and sync changes.
+private struct PlexCollectionsManagerSheet: View {
+    let accentColor: Color
+    let initialServerID: String?
+
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(SettingsKey.amoled) private var amoled = false
+    @AppStorage(SettingsKey.bodyColor) private var bodyColor = SettingsBackground.charcoal.rawValue
+    @ObservedObject private var serverStore = PlexServerStore.shared
+    @ObservedObject private var sessionManager = PlexSessionManager.shared
+    @ObservedObject private var collectionStore = PlexCollectionStore.shared
+
+    @State private var selectedServerID: String?
+    @State private var remoteCollectionsByServer: [String: [PlexCollection]] = [:]
+    @State private var loadingServers: Set<String> = []
+    @State private var errorByServer: [String: String] = [:]
+    @State private var syncingCollectionIDs: Set<String> = []
+    @State private var renamingCollectionID: String?
+    @State private var renamingText = ""
+    @FocusState private var focusedControl: PlexCollectionsManagerFocus?
+
+    init(accentColor: Color, initialServerID: String?) {
+        self.accentColor = accentColor
+        self.initialServerID = initialServerID
+        _selectedServerID = State(initialValue: initialServerID)
+    }
+
+    private var browsableServers: [PlexServerConfig] {
+        if let selectedServerID, let match = serverStore.server(id: selectedServerID) {
+            return [match]
+        }
+        return serverStore.servers
+    }
+
+    private var visibleHomeCollections: [PlexHomeCollectionConfig] {
+        if let selectedServerID {
+            return collectionStore.collections.filter { $0.serverID == selectedServerID }
+        }
+        return collectionStore.collections
+    }
+
+    var body: some View {
+        ZStack {
+            Color.nuvioBackground(amoled: amoled, body: bodyColor).ignoresSafeArea()
+
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text(L10n.string("tvos_plex_personal_collections_title", fallback: "Personal Plex Collections"))
+                            .font(.system(size: 36, weight: .bold))
+                            .foregroundColor(.white)
+
+                        if serverStore.servers.count > 1 {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 14) {
+                                    CollectionChipButton(
+                                        title: L10n.string("tvos_plex_all_servers", fallback: "All Servers"),
+                                        isSelected: selectedServerID == nil
+                                    ) {
+                                        selectedServerID = nil
+                                    }
+                                    ForEach(serverStore.servers) { server in
+                                        CollectionChipButton(
+                                            title: server.displayName,
+                                            isSelected: selectedServerID == server.id
+                                        ) {
+                                            selectedServerID = server.id
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 4)
+                            }
+                            .focusSection()
+                        }
+
+                        homeRowsSection(scrollProxy: scrollProxy)
+                        browseSection
+
+                        HStack {
+                            SMBDialogButton(title: L10n.string("action_close", fallback: "Close"), isPrimary: false) {
+                                dismiss()
+                            }
+                            .focused($focusedControl, equals: .close)
+                            Spacer()
+                        }
+                        .focusSection()
+                    }
+                    .padding(40)
+                }
+            }
+        }
+        .task {
+            await loadAllCollections()
+        }
+    }
+
+    @ViewBuilder
+    private func homeRowsSection(scrollProxy: ScrollViewProxy) -> some View {
+        SettingsGroup(
+            title: L10n.string("tvos_plex_home_rows_title", fallback: "Home Screen Rows"),
+            subtitle: L10n.string("tvos_plex_home_rows_subtitle", fallback: "Customize titles and order. Synced collections also appear in Layout › Home Catalogs.")
+        ) {
+            if !visibleHomeCollections.isEmpty {
+                let anySyncing = !syncingCollectionIDs.isEmpty
+                    || browsableServers.contains { sessionManager.isSyncingCollections[$0.id] == true }
+                SettingsActionRow(
+                    title: anySyncing
+                        ? L10n.string("tvos_plex_syncing_collections", fallback: "Syncing Collections…")
+                        : L10n.string("tvos_plex_sync_collections_now", fallback: "Sync Collections Now"),
+                    subtitle: L10n.string("tvos_plex_sync_collections_subtitle", fallback: "Check Plex for added, removed, or updated collection items"),
+                    value: anySyncing ? L10n.string("action_syncing", fallback: "Syncing…") : L10n.string("jellyfin_sync", fallback: "Sync"),
+                    accentColor: accentColor
+                ) {
+                    Task { await syncVisibleHomeCollections() }
+                }
+                .disabled(anySyncing)
+                .focused($focusedControl, equals: .syncAll)
+            }
+
+            if visibleHomeCollections.isEmpty {
+                SettingsInfoRow(
+                    title: L10n.string("tvos_plex_no_collections_added", fallback: "No Collections Added Yet"),
+                    value: L10n.string("tvos_plex_select_collection_below", fallback: "Select any collection below to add it to Home")
+                )
+            } else {
+                let allCollections = collectionStore.collections
+                ForEach(visibleHomeCollections) { config in
+                    let fullIndex = allCollections.firstIndex(where: { $0.id == config.id }) ?? 0
+                    let canMoveUp: Bool = {
+                        if selectedServerID == nil { return fullIndex > 0 }
+                        guard let idx = visibleHomeCollections.firstIndex(where: { $0.id == config.id }) else { return false }
+                        return idx > 0
+                    }()
+                    let canMoveDown: Bool = {
+                        if selectedServerID == nil { return fullIndex < allCollections.count - 1 }
+                        guard let idx = visibleHomeCollections.firstIndex(where: { $0.id == config.id }) else { return false }
+                        return idx < visibleHomeCollections.count - 1
+                    }()
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        PlexHomeCollectionManageRow(
+                            config: config,
+                            serverName: serverStore.servers.count > 1 ? serverStore.server(id: config.serverID)?.displayName : nil,
+                            isSyncing: syncingCollectionIDs.contains(config.id)
+                                || sessionManager.isSyncingCollections[config.serverID] == true,
+                            focus: $focusedControl,
+                            accentColor: accentColor,
+                            canMoveUp: canMoveUp,
+                            canMoveDown: canMoveDown,
+                            onToggle: {
+                                collectionStore.setEnabledOnHome(!config.isEnabledOnHome, forID: config.id)
+                            },
+                            onRename: {
+                                if renamingCollectionID == config.id {
+                                    renamingCollectionID = nil
+                                    renamingText = ""
+                                } else {
+                                    renamingCollectionID = config.id
+                                    renamingText = config.displayTitle
+                                }
+                            },
+                            onDelete: {
+                                removeHomeCollection(config)
+                            },
+                            onMove: { up in
+                                moveHomeCollection(config, up: up, scrollProxy: scrollProxy)
+                            }
+                        )
+
+                        if renamingCollectionID == config.id {
+                            HStack(spacing: 14) {
+                                SettingsTextFieldRow(
+                                    title: L10n.string("tvos_plex_rename_collection_row", fallback: "Rename Collection Row"),
+                                    subtitle: L10n.string("tvos_plex_custom_title_home", fallback: "Custom title shown on Home"),
+                                    placeholder: config.plexTitle,
+                                    text: $renamingText,
+                                    fieldWidth: 460,
+                                    onCommit: { commitRename(config.id) }
+                                )
+                                AddonReorderButton(systemImage: "checkmark", disabled: false) {
+                                    commitRename(config.id)
+                                }
+                                if config.customTitle != nil {
+                                    AddonReorderButton(systemImage: "arrow.uturn.backward", disabled: false) {
+                                        collectionStore.setCustomTitle(nil, forID: config.id)
+                                        renamingCollectionID = nil
+                                        renamingText = ""
+                                    }
+                                }
+                                AddonReorderButton(systemImage: "xmark", disabled: false) {
+                                    renamingCollectionID = nil
+                                    renamingText = ""
+                                }
+                            }
+                            .padding(.leading, 20)
+                        }
+                    }
+                    .id(config.id)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var browseSection: some View {
+        SettingsGroup(
+            title: L10n.string("tvos_plex_browse_server_collections", fallback: "Browse Server Collections"),
+            subtitle: L10n.string("tvos_plex_browse_server_collections_subtitle", fallback: "Select collections from your connected Plex servers to display on Home")
+        ) {
+            SettingsActionRow(
+                title: L10n.string("tvos_plex_refresh_server_collections", fallback: "Refresh Server Collections"),
+                subtitle: L10n.string("tvos_plex_refresh_server_collections_subtitle", fallback: "Reload collection lists from connected Plex servers"),
+                value: loadingServers.isEmpty
+                    ? L10n.string("settings_refresh_action", fallback: "Refresh")
+                    : L10n.string("tvos_common_loading", fallback: "Loading…"),
+                accentColor: accentColor
+            ) {
+                Task { await loadAllCollections() }
+            }
+            .focused($focusedControl, equals: .refreshBrowse)
+
+            if browsableServers.isEmpty {
+                SettingsInfoRow(
+                    title: L10n.string("tvos_plex_no_servers", fallback: "No Plex Servers"),
+                    value: L10n.string("tvos_plex_sign_in_first", fallback: "Sign in and connect a server first")
+                )
+            } else {
+                ForEach(browsableServers) { server in
+                    serverBrowseContent(for: server)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func serverBrowseContent(for server: PlexServerConfig) -> some View {
+        let state = sessionManager.connectionState(for: server.id)
+        if !state.isConnected {
+            SettingsActionRow(
+                title: server.displayName,
+                subtitle: L10n.string("tvos_plex_server_not_connected", fallback: "Server is not connected. Connect to browse its collections."),
+                value: state == .connecting
+                    ? L10n.string("smb_connecting", fallback: "Connecting…")
+                    : L10n.string("smb_connect", fallback: "Connect"),
+                accentColor: accentColor
+            ) {
+                Task {
+                    await sessionManager.connect(server)
+                    await loadCollections(for: server)
+                }
+            }
+        } else if loadingServers.contains(server.id) && remoteCollectionsByServer[server.id] == nil {
+            SettingsInfoRow(
+                title: server.displayName,
+                value: L10n.string("tvos_plex_loading_collections", fallback: "Loading collections…")
+            )
+        } else if let error = errorByServer[server.id], remoteCollectionsByServer[server.id] == nil {
+            SettingsActionRow(
+                title: server.displayName,
+                subtitle: error,
+                value: L10n.string("action_retry", fallback: "Retry"),
+                accentColor: accentColor
+            ) {
+                Task { await loadCollections(for: server) }
+            }
+        } else {
+            let collections = remoteCollectionsByServer[server.id] ?? []
+            if collections.isEmpty {
+                SettingsInfoRow(
+                    title: server.displayName,
+                    value: L10n.string("tvos_plex_no_collections_found", fallback: "No collections found")
+                )
+            } else {
+                ForEach(collections) { collection in
+                    let configID = PlexHomeCollectionConfig.configID(serverID: server.id, ratingKey: collection.ratingKey)
+                    let isAdded = collectionStore.contains(serverID: server.id, ratingKey: collection.ratingKey)
+                    let isSyncing = syncingCollectionIDs.contains(configID)
+                    SettingsActionRow(
+                        title: collection.title,
+                        subtitle: browseSubtitle(for: collection, server: server),
+                        value: isSyncing
+                            ? L10n.string("action_syncing", fallback: "Syncing…")
+                            : (isAdded ? L10n.string("tvos_common_added", fallback: "Added") : L10n.string("action_add", fallback: "Add")),
+                        accentColor: accentColor
+                    ) {
+                        toggleCollection(collection, server: server, currentlyAdded: isAdded)
+                    }
+                    .focused($focusedControl, equals: .browseRow(configID))
+                }
+            }
+        }
+    }
+
+    private func browseSubtitle(for collection: PlexCollection, server: PlexServerConfig) -> String {
+        var parts: [String] = []
+        if serverStore.servers.count > 1 {
+            parts.append(server.displayName)
+        }
+        parts.append(collection.libraryName)
+        if let count = collection.childCount {
+            parts.append(count == 1 ? "1 title" : "\(count) titles")
+        }
+        if collection.smart {
+            parts.append("Smart")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func loadAllCollections() async {
+        for server in browsableServers {
+            await loadCollections(for: server)
+        }
+    }
+
+    private func loadCollections(for server: PlexServerConfig) async {
+        guard sessionManager.connectionState(for: server.id).isConnected else { return }
+        loadingServers.insert(server.id)
+        errorByServer[server.id] = nil
+        defer { loadingServers.remove(server.id) }
+        do {
+            let fetched = try await sessionManager.fetchCollections(forServerID: server.id)
+            remoteCollectionsByServer[server.id] = fetched
+        } catch {
+            errorByServer[server.id] = error.localizedDescription
+        }
+    }
+
+    private func toggleCollection(_ collection: PlexCollection, server: PlexServerConfig, currentlyAdded: Bool) {
+        let configID = PlexHomeCollectionConfig.configID(serverID: server.id, ratingKey: collection.ratingKey)
+        if currentlyAdded {
+            if renamingCollectionID == configID {
+                renamingCollectionID = nil
+                renamingText = ""
+            }
+            collectionStore.remove(serverID: server.id, ratingKey: collection.ratingKey)
+        } else {
+            collectionStore.add(collection, serverID: server.id)
+            syncingCollectionIDs.insert(configID)
+            Task { @MainActor in
+                await sessionManager.syncCollection(serverID: server.id, ratingKey: collection.ratingKey)
+                syncingCollectionIDs.remove(configID)
+            }
+        }
+    }
+
+    private func commitRename(_ id: String) {
+        collectionStore.setCustomTitle(renamingText, forID: id)
+        renamingCollectionID = nil
+        renamingText = ""
+    }
+
+    private func removeHomeCollection(_ config: PlexHomeCollectionConfig) {
+        if renamingCollectionID == config.id {
+            renamingCollectionID = nil
+            renamingText = ""
+        }
+        let visible = visibleHomeCollections
+        if let index = visible.firstIndex(where: { $0.id == config.id }) {
+            let neighbor = visible.dropFirst(index + 1).first ?? visible.prefix(index).last
+            focusedControl = neighbor.map { .homeRow($0.id) } ?? .refreshBrowse
+        }
+        collectionStore.remove(id: config.id)
+    }
+
+    private func moveHomeCollection(_ config: PlexHomeCollectionConfig, up: Bool, scrollProxy: ScrollViewProxy) {
+        if renamingCollectionID == config.id {
+            renamingCollectionID = nil
+            renamingText = ""
+        }
+        if selectedServerID == nil {
+            collectionStore.move(id: config.id, up: up)
+        } else {
+            let visible = visibleHomeCollections
+            guard let visibleIndex = visible.firstIndex(where: { $0.id == config.id }) else { return }
+            let targetVisibleIndex = up ? visibleIndex - 1 : visibleIndex + 1
+            guard visible.indices.contains(targetVisibleIndex),
+                  let currentIndex = collectionStore.collections.firstIndex(where: { $0.id == config.id }),
+                  let targetIndex = collectionStore.collections.firstIndex(where: { $0.id == visible[targetVisibleIndex].id }) else { return }
+            let stepUp = targetIndex < currentIndex
+            var cursor = currentIndex
+            while cursor != targetIndex {
+                collectionStore.move(at: cursor, up: stepUp)
+                cursor += stepUp ? -1 : 1
+            }
+        }
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(.easeInOut(duration: 0.15)) {
+                scrollProxy.scrollTo(config.id, anchor: .center)
+            }
+        }
+    }
+
+    private func syncVisibleHomeCollections() async {
+        let serverIDs = Set(visibleHomeCollections.map(\.serverID))
+        for serverID in serverIDs where sessionManager.connectionState(for: serverID).isConnected {
+            await sessionManager.syncCollections(forServerID: serverID, force: true)
+        }
+    }
+}
+
+private struct PlexHomeCollectionManageRow: View {
+    let config: PlexHomeCollectionConfig
+    let serverName: String?
+    let isSyncing: Bool
+    let focus: FocusState<PlexCollectionsManagerFocus?>.Binding
+    let accentColor: Color
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let onToggle: () -> Void
+    let onRename: () -> Void
+    let onDelete: () -> Void
+    let onMove: (Bool) -> Void
+
+    private var isFocused: Bool { focus.wrappedValue == .homeRow(config.id) }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Button(action: onToggle) {
+                SettingsRowShell(isFocused: isFocused, accentColor: accentColor) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(config.displayTitle)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundColor(config.isEnabledOnHome ? .white : .white.opacity(0.46))
+                            .lineLimit(1)
+
+                        Text(subtitleText)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundColor(.white.opacity(config.isEnabledOnHome ? 0.56 : 0.36))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 20)
+
+                    Text(statusText)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(config.isEnabledOnHome ? .white.opacity(0.75) : .white.opacity(0.42))
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(PosterCardButtonStyle())
+            .focused(focus, equals: .homeRow(config.id))
+            .focusEffectDisabledIfAvailable()
+            .entryLockable()
+
+            AddonReorderButton(systemImage: "pencil", disabled: false, action: onRename)
+            AddonReorderButton(systemImage: "trash", disabled: false, action: onDelete)
+            AddonReorderButton(systemImage: "chevron.up", disabled: !canMoveUp) { onMove(true) }
+            AddonReorderButton(systemImage: "chevron.down", disabled: !canMoveDown) { onMove(false) }
+        }
+    }
+
+    private var subtitleText: String {
+        var parts: [String] = []
+        if let custom = config.customTitle, !custom.isEmpty, custom != config.plexTitle {
+            parts.append("Plex: \(config.plexTitle)")
+        }
+        if let serverName, !serverName.isEmpty {
+            parts.append(serverName)
+        }
+        parts.append(config.libraryName)
+        if let count = config.itemCount {
+            parts.append(count == 1 ? "1 title" : "\(count) titles")
+        }
+        if config.smart {
+            parts.append("Smart")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var statusText: String {
+        if isSyncing { return "Syncing…" }
+        return config.isEnabledOnHome
+            ? L10n.string("settings_fusion_badge_url_active", fallback: "Active")
+            : L10n.string("tvos_settings_disabled", fallback: "Disabled")
+    }
+}
+
 // MARK: - Addons (moved here from the former Addons tab)
 
 /// Installed add-ons that declare Stremio's `player` or `library` resource.
@@ -19736,43 +22879,69 @@ private struct AddonsSettingsSection: View {
     @State private var addons: [AddonItem] = AddonsSettingsSection.initialLocalAddons()
     @State private var syncedAddons: [SyncedAddon] = []
     @State private var syncRefreshGeneration: UInt = 0
+    @State private var isRefreshingAddons = false
+    @State private var refreshedAddonsStatus: String? = nil
     /// The AIOStreams running in Nuvio on this Apple TV: its addon is listed with
     /// the others so it can be moved (it used to be always last, unlisted).
     @ObservedObject private var aio = AIOStreamsHost.shared
     @State private var aioPlacedBefore: String? = AIOStreamsHost.addonPlacedBefore(in: ProfileSettings.current)
     @State private var aioManifestAddon: SyncedAddon?
 
+    private var isReadOnly: Bool {
+        NuvioSyncManager.current?.isActiveProfileAddonsReadOnly == true
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             SettingsGroup(title: L10n.string("tvos_settings_add_ons", fallback: "Add-ons"), subtitle: L10n.string("tvos_settings_stremio_compatible_catalogs_streams_and__cd03738a", fallback: "Stremio-compatible catalogs, streams, and subtitles")) {
-                SettingsTextFieldRow(
-                    title: L10n.string("tvos_settings_add_on_url", fallback: "Add-on URL"),
-                    subtitle: L10n.string("tvos_settings_paste_a_stremio_manifest_link_or_stremio_2968c517", fallback: "Paste a Stremio manifest link or stremio:// install URL"),
-                    placeholder: L10n.string(
-                        "tvos_settings_addon_url_placeholder",
-                        fallback: "https://.../manifest.json"
+                SettingsActionRow(
+                    title: L10n.string("tvos_settings_refresh_addons", fallback: "Refresh Add-ons"),
+                    subtitle: L10n.string(
+                        "tvos_settings_refresh_addons_subtitle",
+                        fallback: "Sync add-ons from your account and reload manifests without clearing caches"
                     ),
-                    text: $addonURLInput,
-                    fieldWidth: 560,
-                    onCommit: addAddonFromInput
+                    value: isRefreshingAddons
+                        ? L10n.string("action_syncing", fallback: "Syncing…")
+                        : (refreshedAddonsStatus ?? L10n.string("action_refresh", fallback: "Refresh")),
+                    accentColor: accentColor,
+                    action: refreshAddons
                 )
                 .settingsEntryAnchor()
 
-                SettingsTextFieldRow(
-                    title: L10n.string("tvos_settings_add_on_name_optional", fallback: "Add-on Name (Optional)"),
-                    subtitle: L10n.string("tvos_settings_add_on_name_optional_subtitle", fallback: "Custom title for this add-on (e.g. AIOStreams 4K)"),
-                    placeholder: L10n.string(
-                        "tvos_settings_addon_name_placeholder",
-                        fallback: "e.g. AIOStreams 4K"
-                    ),
-                    text: $addonNameInput,
-                    fieldWidth: 560,
-                    onCommit: {
-                        if !addonURLInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            addAddonFromInput()
+                if isReadOnly {
+                    SettingsInfoRow(
+                        title: L10n.string("tvos_settings_primary_addons_title", fallback: "Using Primary Profile Add-ons"),
+                        value: L10n.string("tvos_settings_read_only", fallback: "Read-only")
+                    )
+                } else {
+                    SettingsTextFieldRow(
+                        title: L10n.string("tvos_settings_add_on_url", fallback: "Add-on URL"),
+                        subtitle: L10n.string("tvos_settings_paste_a_stremio_manifest_link_or_stremio_2968c517", fallback: "Paste a Stremio manifest link or stremio:// install URL"),
+                        placeholder: L10n.string(
+                            "tvos_settings_addon_url_placeholder",
+                            fallback: "https://.../manifest.json"
+                        ),
+                        text: $addonURLInput,
+                        fieldWidth: 560,
+                        onCommit: addAddonFromInput
+                    )
+
+                    SettingsTextFieldRow(
+                        title: L10n.string("tvos_settings_add_on_name_optional", fallback: "Add-on Name (Optional)"),
+                        subtitle: L10n.string("tvos_settings_add_on_name_optional_subtitle", fallback: "Custom title for this add-on (e.g. AIOStreams 4K)"),
+                        placeholder: L10n.string(
+                            "tvos_settings_addon_name_placeholder",
+                            fallback: "e.g. AIOStreams 4K"
+                        ),
+                        text: $addonNameInput,
+                        fieldWidth: 560,
+                        onCommit: {
+                            if !addonURLInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                addAddonFromInput()
+                            }
                         }
-                    }
-                )
+                    )
+                }
 
                 // One list with the AIOStreams row among the synced ones, each with its own
                 // identity, so a moved row keeps the focus (as moved add-ons always did).
@@ -19789,8 +22958,8 @@ private struct AddonsSettingsSection: View {
                                     accentColor: accentColor,
                                     canMoveUp: displayedPosition(ofSynced: index) > 0,
                                     canMoveDown: displayedPosition(ofSynced: index) < displayedRowCount - 1,
-                                    onEnabledChange: { isEnabled in setAddonEnabled(at: index, isEnabled: isEnabled) },
-                                    onRename: {
+                                    onEnabledChange: isReadOnly ? nil : { isEnabled in setAddonEnabled(at: index, isEnabled: isEnabled) },
+                                    onRename: isReadOnly ? nil : {
                                         if renamingAddonID == addon.id {
                                             renamingAddonID = nil
                                             renamingText = ""
@@ -19799,14 +22968,14 @@ private struct AddonsSettingsSection: View {
                                             renamingText = addon.customName ?? addon.name
                                         }
                                     },
-                                    onDelete: {
+                                    onDelete: isReadOnly ? nil : {
                                         if renamingAddonID == addon.id {
                                             renamingAddonID = nil
                                             renamingText = ""
                                         }
                                         removeSyncedAddon(at: index)
                                     },
-                                    onMove: { up in
+                                    onMove: isReadOnly ? nil : { up in
                                         if renamingAddonID == addon.id {
                                             renamingAddonID = nil
                                             renamingText = ""
@@ -19815,7 +22984,7 @@ private struct AddonsSettingsSection: View {
                                     }
                                 )
 
-                                if renamingAddonID == addon.id {
+                                if !isReadOnly && renamingAddonID == addon.id {
                                     HStack(spacing: 14) {
                                         SettingsTextFieldRow(
                                             title: L10n.string("tvos_settings_rename_addon", fallback: "Rename Add-on"),
@@ -19848,13 +23017,13 @@ private struct AddonsSettingsSection: View {
                         accentColor: accentColor,
                         canMoveUp: displayIndex > 0,
                         canMoveDown: displayIndex < uncoveredAddons.count - 1,
-                        onEnabledChange: { isEnabled in
+                        onEnabledChange: isReadOnly ? nil : { isEnabled in
                             setLocalAddonEnabled(at: originalIndex, isEnabled: isEnabled)
                         },
-                        onDelete: {
+                        onDelete: isReadOnly ? nil : {
                             removeLocalAddon(at: originalIndex)
                         },
-                        onMove: { up in
+                        onMove: isReadOnly ? nil : { up in
                             let targetDisplayIndex = up ? displayIndex - 1 : displayIndex + 1
                             guard uncoveredAddons.indices.contains(targetDisplayIndex) else { return }
                             let targetOriginalIndex = uncoveredAddons[targetDisplayIndex].offset
@@ -19880,10 +23049,32 @@ private struct AddonsSettingsSection: View {
         }
     }
 
+    private func refreshAddons() {
+        guard !isRefreshingAddons else { return }
+        isRefreshingAddons = true
+        refreshedAddonsStatus = nil
+        Task { @MainActor in
+            let synced = await NuvioSyncManager.current?.refreshAddonsNow() ?? false
+            if !synced {
+                await StremioManifestDataCache.shared.clear()
+                await StreamsRepository.clearManifestCache()
+            }
+            streamAddonManifestURL = ProfileSettings.current.string(forKey: SettingsKey.streamAddonManifestURL) ?? ""
+            streamAddonManifestURLs = ProfileSettings.current.string(forKey: SettingsKey.streamAddonManifestURLs) ?? ""
+            streamAddonManifestStates = ProfileSettings.current.string(forKey: SettingsKey.streamAddonManifestStates) ?? ""
+            await loadSyncedAddons()
+            isRefreshingAddons = false
+            refreshedAddonsStatus = L10n.string("action_refreshed", fallback: "Refreshed")
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            refreshedAddonsStatus = nil
+        }
+    }
+
     /// Reorders the configured manifests, rewrites the settings the repository
     /// reads (order = stream priority and Home row order), and pushes the new
     /// order to the account so the next sync pull can't revert it.
     private func moveAddon(at index: Int, up: Bool) {
+        guard !isReadOnly else { return }
         let target = up ? index - 1 : index + 1
         guard syncedAddons.indices.contains(index), syncedAddons.indices.contains(target) else { return }
         syncedAddons.swapAt(index, target)
@@ -20016,7 +23207,7 @@ private struct AddonsSettingsSection: View {
     }
 
     private func setAddonEnabled(at index: Int, isEnabled: Bool) {
-        guard syncedAddons.indices.contains(index) else { return }
+        guard !isReadOnly, syncedAddons.indices.contains(index) else { return }
         syncedAddons[index].isEnabled = isEnabled
         persistSyncedAddons()
     }
@@ -20025,13 +23216,13 @@ private struct AddonsSettingsSection: View {
     /// than disabling it, and pushes the shortened list so the removal reaches
     /// the account instead of returning on the next pull.
     private func removeAddon(at index: Int) {
-        guard syncedAddons.indices.contains(index) else { return }
+        guard !isReadOnly, syncedAddons.indices.contains(index) else { return }
         let removed = syncedAddons.remove(at: index)
         persistSyncedAddons(removedAddon: removed)
     }
 
     private func saveRenamedAddon(at index: Int) {
-        guard syncedAddons.indices.contains(index) else { return }
+        guard !isReadOnly, syncedAddons.indices.contains(index) else { return }
         let trimmed = renamingText.trimmingCharacters(in: .whitespacesAndNewlines)
         syncedAddons[index].customName = trimmed.isEmpty ? nil : trimmed
         syncedAddons[index].name = trimmed.isEmpty
@@ -20046,6 +23237,7 @@ private struct AddonsSettingsSection: View {
     /// edit. Canonicalize the complete list and notify sync immediately so the
     /// new add-on reaches the user's other devices.
     private func addAddonFromInput() {
+        guard !isReadOnly else { return }
         let editedProfileId = ProfileSettings.activeProfileID ?? ""
         guard let url = CinemetaCatalogRepository.normalizedManifestURL(from: addonURLInput) else { return }
         var preferences = CinemetaCatalogRepository.configuredStreamAddonPreferences
@@ -20294,6 +23486,7 @@ private struct AddonsSettingsSection: View {
     }
 
     private func setLocalAddonEnabled(at index: Int, isEnabled: Bool) {
+        guard !isReadOnly else { return }
         let editedProfileId = ProfileSettings.activeProfileID ?? ""
         guard addons.indices.contains(index) else { return }
         addons[index].isInstalled = isEnabled
@@ -20326,6 +23519,7 @@ private struct AddonsSettingsSection: View {
     }
 
     private func removeLocalAddon(at index: Int) {
+        guard !isReadOnly else { return }
         let editedProfileId = ProfileSettings.activeProfileID ?? ""
         guard addons.indices.contains(index) else { return }
         let addon = addons.remove(at: index)
@@ -20875,6 +24069,7 @@ private struct PluginsSettingsSection: View {
                 .cs3BusyGate()
                 .modifier(ClearPresentationBackgroundIfAvailable())
         }
+        .settingsSearchPage(.pluginWebSetup, isPresented: $showingWebSetup)
         .sheet(isPresented: $showingWebSetup) {
             // Turning on a CloudStream extension in the browser converts it while this is up.
             PluginWebSetupSheet(accentColor: accentColor)
@@ -20888,7 +24083,11 @@ private struct PluginsSettingsSection: View {
         if let version = repository.version, !version.isEmpty { parts.append("v\(version)") }
         if let author = repository.author, !author.isEmpty { parts.append(author) }
         if repository.cloudStream == true { parts.append("CloudStream") }
-        parts.append(settingsCountSummary(repository.scraperCount, singular: "provider", plural: "providers"))
+        parts.append(
+            repository.scraperCount == 1
+                ? L10n.string("tvos_settings_providers_count_one", fallback: "1 provider")
+                : L10n.format("tvos_settings_providers_count_other", fallback: "%d providers", repository.scraperCount)
+        )
         var text = parts.joined(separator: " · ")
         if let description = repository.description, !description.isEmpty { text += "\n" + description }
         if let error = repository.errorMessage, !error.isEmpty { text += "\n⚠︎ " + error }
@@ -21108,6 +24307,9 @@ private struct PluginScraperSettingsSheet: View {
     @State private var canVerify = false
     @State private var status: String?
     @State private var isWorking = false
+    /// Counts the times the form was asked for again (`relayout()`); only the newest answer is used.
+    @State private var layoutGeneration = 0
+    @State private var layoutProblem: String?
 
     var body: some View {
         SettingsFeatureSettingsSheet(
@@ -21197,7 +24399,11 @@ private struct PluginScraperSettingsSheet: View {
                 subtitle: field.description ?? "",
                 selection: Binding(
                     get: { texts[field.key] ?? options.first?.value ?? "" },
-                    set: { texts[field.key] = $0 }
+                    set: { value in
+                        let changed = value != (texts[field.key] ?? options.first?.value ?? "")
+                        texts[field.key] = value
+                        if changed, field.refreshOnChange { relayout() }
+                    }
                 ),
                 options: options.map(\.value),
                 optionLabels: Dictionary(options.map { ($0.value, $0.label) }, uniquingKeysWith: { first, _ in first }),
@@ -21209,7 +24415,11 @@ private struct PluginScraperSettingsSheet: View {
                 subtitle: field.description ?? "",
                 isOn: Binding(
                     get: { toggles[field.key] ?? false },
-                    set: { toggles[field.key] = $0 }
+                    set: { value in
+                        let changed = value != (toggles[field.key] ?? false)
+                        toggles[field.key] = value
+                        if changed, field.refreshOnChange { relayout() }
+                    }
                 ),
                 accentColor: accentColor
             )
@@ -21240,12 +24450,11 @@ private struct PluginScraperSettingsSheet: View {
             var nextTexts: [String: String] = [:]
             var nextToggles: [String: Bool] = [:]
             for field in layout where !field.key.isEmpty {
-                let value = saved[field.key]
                 switch field.kind {
                 case .toggle:
-                    nextToggles[field.key] = (value as? Bool) ?? field.defaultBool ?? false
+                    nextToggles[field.key] = initialToggle(field, in: saved)
                 case .text, .select:
-                    nextTexts[field.key] = value.flatMap(PluginJSON.text) ?? field.defaultText ?? ""
+                    nextTexts[field.key] = initialText(field, in: saved)
                 case .info:
                     break
                 }
@@ -21261,6 +24470,48 @@ private struct PluginScraperSettingsSheet: View {
             loadError = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// A field's first value in the form: the one in `values` (saved, or typed before it was
+    /// hidden), else its default.
+    private func initialText(_ field: PluginSettingField, in values: [String: Any]) -> String {
+        values[field.key].flatMap(PluginJSON.text) ?? field.defaultText ?? ""
+    }
+
+    private func initialToggle(_ field: PluginSettingField, in values: [String: Any]) -> Bool {
+        (values[field.key] as? Bool) ?? field.defaultBool ?? false
+    }
+
+    /// A field with `refreshOnChange` changed: the provider's form again, for the values on
+    /// screen (saved or not), so fields that depend on it come and go at once. What was typed
+    /// stays; a new field starts from its saved value or its default. Save works meanwhile.
+    private func relayout() {
+        layoutGeneration += 1
+        let generation = layoutGeneration
+        let values = currentValues
+        Task { @MainActor in
+            do {
+                let layout = try await PluginSettingsService.layout(for: scraper, settings: values)
+                guard generation == layoutGeneration else { return }
+                for field in layout where !field.key.isEmpty {
+                    switch field.kind {
+                    case .toggle:
+                        if toggles[field.key] == nil { toggles[field.key] = initialToggle(field, in: values) }
+                    case .text, .select:
+                        if texts[field.key] == nil { texts[field.key] = initialText(field, in: values) }
+                    case .info:
+                        break
+                    }
+                }
+                fields = layout
+                if let layoutProblem, status == layoutProblem { status = nil }
+                layoutProblem = nil
+            } catch {
+                guard generation == layoutGeneration else { return }
+                layoutProblem = "✕ " + error.localizedDescription
+                status = layoutProblem
+            }
+        }
     }
 
     private var currentValues: [String: Any] {
@@ -22018,7 +25269,9 @@ private struct PluginLogSheet: View {
                 HStack(spacing: 14) {
                     SettingsActionRow(
                         title: L10n.string("tvos_settings_plugin_logs_refresh", fallback: "Refresh"),
-                        subtitle: settingsCountSummary(entries.count, singular: "line", plural: "lines"),
+                        subtitle: entries.count == 1
+                            ? L10n.string("tvos_settings_log_lines_one", fallback: "1 line")
+                            : L10n.format("tvos_settings_log_lines_other", fallback: "%d lines", entries.count),
                         value: L10n.string("tvos_settings_plugin_logs_refresh_action", fallback: "Refresh"),
                         accentColor: accentColor
                     ) {
@@ -22431,6 +25684,7 @@ private struct HomeCatalogOrderSection: View {
     let accentColor: Color
     var scrollProxy: ScrollViewProxy? = nil
     @AppStorage(SettingsKey.catalogAutoRefreshInterval) private var catalogAutoRefreshInterval = "30 Minutes"
+    @AppStorage(SettingsKey.homeAddonCatalogsVisible) private var showsAddonCatalogs = true
     private let catalogAutoRefreshOptions = ["Disabled", "15 Minutes", "30 Minutes", "1 Hour", "Always"]
     private let catalogOrderModeOptions = ["Custom Order", "Addon Order"]
     @State private var followAddonCatalogOrder = TVHomeCatalogOrder.isFollowAddonOrderEnabled()
@@ -22453,6 +25707,8 @@ private struct HomeCatalogOrderSection: View {
     /// Kept beside `rows` rather than re-read per redraw: each read decodes two
     /// JSON blobs out of the profile's settings.
     @State private var enabledByRowId: [String: Bool] = [:]
+    @State private var renamingRowID: String?
+    @State private var renamingRowText = ""
 
     var body: some View {
         SettingsGroup(title: L10n.string("tvos_settings_home_catalogs", fallback: "Home Catalogs"), subtitle: L10n.string("tvos_settings_controls_catalog_and_collection_row_orde_b7069193", fallback: "Controls catalog and collection row order on Home")) {
@@ -22496,25 +25752,87 @@ private struct HomeCatalogOrderSection: View {
                 }
             )
 
+            SettingsToggleRow(
+                title: L10n.string("home_addon_catalogs_visible", fallback: "Show Add-on Catalogs"),
+                subtitle: L10n.string(
+                    "home_addon_catalogs_visible_subtitle",
+                    fallback: "Show your add-ons' catalog rows on Home. When this is off, Home keeps Continue Watching, your media server libraries and your collections. Add-ons keep working for Search, Details and streams."
+                ),
+                isOn: $showsAddonCatalogs,
+                accentColor: accentColor
+            )
+
             if rows.isEmpty {
                 SettingsInfoRow(title: L10n.string("tvos_settings_no_rows_recorded_yet", fallback: "No rows recorded yet"), value: L10n.string("tvos_settings_open_home_once", fallback: "Open Home once"))
             } else {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    HomeCatalogOrderRow(
-                        rowID: row.id,
-                        focus: $focusedControl,
-                        title: row.title,
-                        addonName: row.addonName,
-                        isEnabled: enabledByRowId[row.id] ?? true,
-                        canToggle: row.settingsKey != nil,
-                        accentColor: accentColor,
-                        canMoveUp: !followAddonCatalogOrder && index > 0,
-                        canMoveDown: !followAddonCatalogOrder && index < rows.count - 1,
-                        canDelete: row.settingsKey != nil,
-                        onToggle: { setEnabled(row, isEnabled: !(enabledByRowId[row.id] ?? true)) },
-                        onDelete: row.settingsKey != nil ? { deleteRow(row) } : nil,
-                        onMove: { up in move(index, up: up) }
-                    )
+                    let isPlexCollection = row.id.hasPrefix(TVHomeSection.plexCollectionIdPrefix)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HomeCatalogOrderRow(
+                            rowID: row.id,
+                            focus: $focusedControl,
+                            title: row.title,
+                            addonName: row.addonName,
+                            isEnabled: enabledByRowId[row.id] ?? true,
+                            canToggle: row.settingsKey != nil,
+                            accentColor: accentColor,
+                            canMoveUp: !followAddonCatalogOrder && index > 0,
+                            canMoveDown: !followAddonCatalogOrder && index < rows.count - 1,
+                            canDelete: row.settingsKey != nil,
+                            onToggle: { setEnabled(row, isEnabled: !(enabledByRowId[row.id] ?? true)) },
+                            onRename: isPlexCollection ? {
+                                if renamingRowID == row.id {
+                                    renamingRowID = nil
+                                    renamingRowText = ""
+                                } else {
+                                    renamingRowID = row.id
+                                    renamingRowText = row.title
+                                }
+                            } : nil,
+                            onDelete: row.settingsKey != nil ? {
+                                if renamingRowID == row.id {
+                                    renamingRowID = nil
+                                    renamingRowText = ""
+                                }
+                                deleteRow(row)
+                            } : nil,
+                            onMove: { up in
+                                if renamingRowID == row.id {
+                                    renamingRowID = nil
+                                    renamingRowText = ""
+                                }
+                                move(index, up: up)
+                            }
+                        )
+
+                        if isPlexCollection && renamingRowID == row.id {
+                            let plexTitle = PlexCollectionStore.shared.config(forSectionID: row.id)?.plexTitle ?? row.title
+                            HStack(spacing: 14) {
+                                SettingsTextFieldRow(
+                                    title: "Rename Row",
+                                    subtitle: "Custom title on Home",
+                                    placeholder: plexTitle,
+                                    text: $renamingRowText,
+                                    fieldWidth: 460,
+                                    onCommit: { saveRenamedPlexCollection(sectionID: row.id) }
+                                )
+                                AddonReorderButton(systemImage: "checkmark", disabled: false) {
+                                    saveRenamedPlexCollection(sectionID: row.id)
+                                }
+                                AddonReorderButton(systemImage: "arrow.uturn.backward", disabled: false) {
+                                    PlexCollectionStore.shared.setCustomTitle(nil, forSectionID: row.id)
+                                    renamingRowID = nil
+                                    renamingRowText = ""
+                                    reload()
+                                }
+                                AddonReorderButton(systemImage: "xmark", disabled: false) {
+                                    renamingRowID = nil
+                                    renamingRowText = ""
+                                }
+                            }
+                            .padding(.leading, 20)
+                        }
+                    }
                     .id(row.id)
                 }
             }
@@ -22563,6 +25881,16 @@ private struct HomeCatalogOrderSection: View {
         .onReceive(NotificationCenter.default.publisher(for: TVHomeCatalogOrder.snapshotChangedNotification).receive(on: RunLoop.main)) { _ in
             reload()
         }
+        .onReceive(NotificationCenter.default.publisher(for: PlexCollectionStore.changedNotification).receive(on: RunLoop.main)) { _ in
+            reload()
+        }
+    }
+
+    private func saveRenamedPlexCollection(sectionID: String) {
+        PlexCollectionStore.shared.setCustomTitle(renamingRowText, forSectionID: sectionID)
+        renamingRowID = nil
+        renamingRowText = ""
+        reload()
     }
 
     private func reload() {
@@ -22633,6 +25961,7 @@ private struct HomeCatalogOrderRow: View {
     let canMoveDown: Bool
     var canDelete: Bool = true
     let onToggle: () -> Void
+    var onRename: (() -> Void)? = nil
     var onDelete: (() -> Void)? = nil
     let onMove: (Bool) -> Void
 
@@ -22669,6 +25998,9 @@ private struct HomeCatalogOrderRow: View {
             .focusEffectDisabledIfAvailable()
             .entryLockable()
 
+            if let onRename {
+                AddonReorderButton(systemImage: "pencil", disabled: false, action: onRename)
+            }
             if let onDelete {
                 AddonReorderButton(systemImage: "trash", disabled: !canDelete, action: onDelete)
             }
@@ -23197,6 +26529,7 @@ private struct CollectionsGlassButton: View {
         .buttonStyle(PosterCardButtonStyle())
         .disabled(disabled)
         .focused($focused)
+        .settingsSearchAnchor(title: title, focus: $focused)
         .focusEffectDisabledIfAvailable()
         .animation(.easeOut(duration: 0.12), value: focused)
         .entryLockable()
@@ -25704,7 +29037,15 @@ private struct CollectionCatalogPickerSheet: View {
                                                 .font(.system(size: 22, weight: .semibold))
                                                 .foregroundColor(.white)
                                                 .lineLimit(1)
-                                            Text("\(option.addonName) • \(option.type.capitalized)")
+                                            let localizedOptionType: String = {
+                                                switch option.type.lowercased() {
+                                                case "movie": return L10n.string("type_movie", fallback: "Movie")
+                                                case "series", "tv", "show", "tvshow": return L10n.string("type_series", fallback: "Series")
+                                                case "anime": return L10n.string("type_anime", fallback: "Anime")
+                                                default: return option.type.capitalized
+                                                }
+                                            }()
+                                            Text("\(option.addonName) • \(localizedOptionType)")
                                                 .font(.system(size: 16, weight: .medium))
                                                 .foregroundColor(.white.opacity(0.56))
                                                 .lineLimit(1)
@@ -26792,7 +30133,7 @@ private struct SettingsDetailHeader: View {
     }
 }
 
-private struct SettingsGroup<Content: View>: View {
+struct SettingsGroup<Content: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder let content: Content
@@ -26804,15 +30145,18 @@ private struct SettingsGroup<Content: View>: View {
                     .font(.appFont(size: 28, weight: .bold))
                     .foregroundColor(.white)
 
-                Text(subtitle)
-                    .font(.appFont(size: 18, weight: .medium))
-                    .foregroundColor(.white.opacity(0.56))
-                    .fixedSize(horizontal: false, vertical: true)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.appFont(size: 18, weight: .medium))
+                        .foregroundColor(.white.opacity(0.56))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(spacing: 12) {
                 content
             }
+            .environment(\.settingsSearchGroup, title)
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -26824,7 +30168,7 @@ private struct SettingsGroup<Content: View>: View {
     }
 }
 
-private struct SettingsToggleRow: View {
+struct SettingsToggleRow: View {
     let title: String
     let subtitle: String
     @Binding var isOn: Bool
@@ -26862,6 +30206,7 @@ private struct SettingsToggleRow: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
         .opacity(canInteract ? 1 : 0.46)
@@ -26870,7 +30215,7 @@ private struct SettingsToggleRow: View {
     }
 }
 
-private struct SettingsOptionRow: View {
+struct SettingsOptionRow: View {
     let title: String
     let subtitle: String
     @Binding var selection: String
@@ -26906,6 +30251,7 @@ private struct SettingsOptionRow: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
     }
@@ -26931,7 +30277,7 @@ private struct SettingsOptionRow: View {
 /// Like `SettingsOptionRow` but presents all options in a dropdown-style picker
 /// (the app's confirmation-dialog pattern) instead of cycling one-by-one — nicer
 /// when a list has several entries, e.g. Preferred Audio.
-private struct SettingsChoiceRow: View {
+struct SettingsChoiceRow: View {
     let title: String
     let subtitle: String
     @Binding var selection: String
@@ -26966,6 +30312,7 @@ private struct SettingsChoiceRow: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
         .confirmationDialog(title, isPresented: $showOptions, titleVisibility: .visible) {
@@ -27029,6 +30376,7 @@ private struct SettingsStepperRow: View {
             }
         }
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
     }
 }
@@ -27073,6 +30421,7 @@ private struct SettingsTextFieldRow: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
     }
@@ -27144,6 +30493,7 @@ private struct SettingsNativeTextFieldRow: View {
             .modifier(GlassCapsule(focused: isFocused))
         }
         .entryLockable()
+        .settingsSearchAnchor(title: title, focus: $isFocused)
     }
 
     private var displayText: String {
@@ -27302,7 +30652,7 @@ private final class HiddenSettingsUITextField: UITextField {
     override var canBecomeFocused: Bool { false }
 }
 
-private struct SettingsActionRow: View {
+struct SettingsActionRow: View {
     let title: String
     let subtitle: String
     let value: String
@@ -27330,6 +30680,7 @@ private struct SettingsActionRow: View {
         }
         .buttonStyle(PosterCardButtonStyle())
         .focused($isFocused)
+        .settingsSearchAnchor(title: title, focus: $isFocused)
         .focusEffectDisabledIfAvailable()
         .entryLockable()
     }
@@ -27397,11 +30748,14 @@ private struct SettingsSwatchRow: View {
 }
 
 /// The App Icon choices as a row of icon tiles, drawn like the theme swatches.
-private struct SettingsAppIconRow: View {
+struct SettingsAppIconRow: View {
     @Binding var selection: String
     let accentColor: Color
     let title: String
     let subtitle: String
+
+    /// The focused icon, so a search can land on the chosen one.
+    @FocusState private var focusedIcon: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -27411,7 +30765,8 @@ private struct SettingsAppIconRow: View {
                     SettingsAppIconButton(
                         icon: icon,
                         isSelected: selection == icon.rawValue,
-                        accentColor: accentColor
+                        accentColor: accentColor,
+                        focus: $focusedIcon
                     ) {
                         selection = icon.rawValue
                     }
@@ -27428,6 +30783,10 @@ private struct SettingsAppIconRow: View {
                 .frame(height: 1)
                 .padding(.horizontal, 20)
         }
+        .settingsSearchAnchor(title: title) {
+            focusedIcon = NuvioAppIcon.allCases.contains { $0.rawValue == selection }
+                ? selection : NuvioAppIcon.allCases.first?.rawValue
+        }
     }
 }
 
@@ -27435,9 +30794,11 @@ private struct SettingsAppIconButton: View {
     let icon: NuvioAppIcon
     let isSelected: Bool
     let accentColor: Color
+    /// The row's focus: this icon is focused when it holds its raw value.
+    let focus: FocusState<String?>.Binding
     let action: () -> Void
 
-    @FocusState private var isFocused: Bool
+    private var isFocused: Bool { focus.wrappedValue == icon.rawValue }
 
     var body: some View {
         Button(action: action) {
@@ -27476,7 +30837,7 @@ private struct SettingsAppIconButton: View {
             }
         }
         .buttonStyle(PosterCardButtonStyle())
-        .focused($isFocused)
+        .focused(focus, equals: icon.rawValue)
         .focusEffectDisabledIfAvailable()
         .scaleEffect(isFocused ? 1.12 : 1.0)
         .zIndex(isFocused ? 1 : 0)
@@ -27699,9 +31060,10 @@ private struct SettingsSearchGlassBackground<S: InsettableShape>: ViewModifier {
 #if DEBUG
 private struct SettingsViewPreviewHost: View {
     @State private var selectedCategory: SettingsCategory = .account
+    @State private var search = SettingsSearchState()
 
     var body: some View {
-        SettingsView(selectedCategory: $selectedCategory)
+        SettingsView(selectedCategory: $selectedCategory, search: $search)
     }
 }
 
@@ -27796,11 +31158,13 @@ private final class UsenetTuneModel: ObservableObject {
         failure = nil
         progress = nil
         applied = false
+        let onProgress: @Sendable (UsenetTuneProgress) -> Void = { [weak self] progress in
+            guard let owner = self else { return }
+            Task { @MainActor in owner.progress = progress }
+        }
         task = Task { [weak self] in
             do {
-                let result = try await tuner.run { progress in
-                    Task { @MainActor [weak self] in self?.progress = progress }
-                }
+                let result = try await tuner.run(progress: onProgress)
                 self?.result = result
                 self?.state = .finished
             } catch is CancellationError {
@@ -28086,19 +31450,51 @@ private struct UsenetSettingsSection: View {
     @State private var editingServer: UsenetSavedServer?
     @State private var tuningServer: UsenetSavedServer?
     @State private var isAddingServer = false
-    @State private var profile = UsenetSettings.profile().rawValue
-    @State private var prefersOwnServers = UsenetSettings.prefersOwnServers()
-    @State private var speedLimit = String(UsenetSettings.speedLimitMbps())
-    @State private var autoCheck = String(UsenetSettings.autoCheckCount())
-    @State private var pipeline = String(UsenetSettings.pipelineDepth())
-    @State private var playedFirst = UsenetSettings.playedFirst()
+    @State private var showingUsenetSettings = false
     @State private var syncToAccount = UsenetSettings.syncChoice() ?? false
+
+    private var enabledServers: [UsenetSavedServer] {
+        model.servers.filter(\.isEnabled)
+    }
+
+    private var statusTitle: String {
+        switch enabledServers.count {
+        case 0:
+            return model.servers.isEmpty
+                ? L10n.string("usenet_status_no_servers_title", fallback: "No Server Added")
+                : L10n.string("usenet_status_disabled_title", fallback: "Servers Disabled")
+        case 1:
+            return L10n.format("usenet_status_ready_one", fallback: "Ready: %@", enabledServers[0].displayName)
+        default:
+            return L10n.format("usenet_status_ready_count", fallback: "Ready: %d servers", enabledServers.count)
+        }
+    }
+
+    private var statusSubtitle: String {
+        if !enabledServers.isEmpty {
+            return L10n.string(
+                "usenet_status_ready_subtitle",
+                fallback: "This profile can stream NZB sources using these Usenet providers."
+            )
+        }
+        return model.servers.isEmpty
+            ? L10n.string(
+                "usenet_status_no_servers_subtitle",
+                fallback: "Add a server below, or stream with Usenet servers sent by add-ons."
+            )
+            : L10n.string(
+                "usenet_status_disabled_subtitle",
+                fallback: "Enable a saved server below, or stream with Usenet servers sent by add-ons."
+            )
+    }
 
     var body: some View {
         SettingsGroup(
             title: L10n.string("usenet_group_title", fallback: "Usenet"),
             subtitle: L10n.string("usenet_group_subtitle", fallback: "Stream NZB sources on this Apple TV with your own Usenet provider")
         ) {
+            IntegrationStatusRow(logo: .usenet, title: statusTitle, subtitle: statusSubtitle)
+
             SettingsActionRow(
                 title: L10n.string("usenet_add_server", fallback: "Add Server"),
                 subtitle: L10n.string("usenet_add_server_subtitle", fallback: "Host, port and login of your provider (e.g. Eweka, Newshosting)"),
@@ -28120,79 +31516,15 @@ private struct UsenetSettingsSection: View {
                 )
             }
 
-            SettingsChoiceRow(
-                title: L10n.string("usenet_profile_title", fallback: "Performance Profile"),
-                subtitle: L10n.string("usenet_profile_subtitle", fallback: "Memory for buffered articles and how far ahead to read (32 / 64 / 128 MB)"),
-                selection: $profile,
-                options: UsenetMemoryProfile.allCases.map(\.rawValue),
-                optionLabels: Dictionary(uniqueKeysWithValues: UsenetMemoryProfile.allCases.map { ($0.rawValue, $0.title) }),
-                accentColor: accentColor
-            )
-
-            SettingsChoiceRow(
-                title: L10n.string("usenet_speed_limit_title", fallback: "Speed Limit"),
-                subtitle: L10n.string("usenet_speed_limit_subtitle", fallback: "Cap downloads while playing so buffering doesn't saturate your connection. 1080p needs about 5–10 Mbit/s, 4K remux up to 80."),
-                selection: $speedLimit,
-                options: UsenetSettings.speedLimitOptions.map(String.init),
-                optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.speedLimitOptions.map {
-                    (String($0), $0 == 0 ? L10n.string("usenet_speed_unlimited", fallback: "Unlimited") : "\($0) Mbit/s")
-                }),
-                accentColor: accentColor
-            )
-
-            SettingsChoiceRow(
-                title: L10n.string("usenet_pipeline_title", fallback: "Requests per Connection"),
+            SettingsActionRow(
+                title: L10n.string("usenet_more_settings", fallback: "More Settings"),
                 subtitle: L10n.string(
-                    "usenet_pipeline_subtitle",
-                    fallback: "Read-ahead asks each connection for several articles at once instead of waiting for the server between them. Helps with few connections or a distant server; what the player waits for always comes first."
+                    "usenet_more_settings_subtitle",
+                    fallback: "Performance profile, speed limit, disk read-ahead, availability checks, and fallback"
                 ),
-                selection: $pipeline,
-                options: UsenetSettings.pipelineOptions.map(String.init),
-                optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.pipelineOptions.map {
-                    (String($0), $0 == 1 ? L10n.string("usenet_pipeline_off", fallback: "Off") : "\($0)")
-                }),
+                value: L10n.string("tvos_settings_open", fallback: "Open"),
                 accentColor: accentColor,
-                subtitleLineLimit: 4
-            )
-
-            UsenetDiskReadAheadRows(accentColor: accentColor)
-
-            SettingsChoiceRow(
-                title: L10n.string("usenet_auto_check_title", fallback: "Check Availability on Usenet"),
-                subtitle: L10n.string(
-                    "usenet_auto_check_subtitle",
-                    fallback: "When the stream list opens, the first Usenet streams are checked on your servers and each card shows the result. Every check downloads the stream's NZB, which counts against your indexer's API and download limits, so a premium indexer account is recommended."
-                ),
-                selection: $autoCheck,
-                options: UsenetSettings.autoCheckOptions.map(String.init),
-                optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.autoCheckOptions.map { count -> (String, String) in
-                    let label: String
-                    switch count {
-                    case 0: label = L10n.string("usenet_auto_check_off", fallback: "Off")
-                    case -1: label = L10n.string("usenet_auto_check_all", fallback: "All")
-                    default: label = L10n.format("usenet_auto_check_first", fallback: "First %d", count)
-                    }
-                    return (String(count), label)
-                }),
-                accentColor: accentColor,
-                subtitleLineLimit: 4
-            )
-
-            SettingsToggleRow(
-                title: L10n.string("usenet_played_first_title", fallback: "Played Releases First"),
-                subtitle: L10n.string(
-                    "usenet_played_first_subtitle",
-                    fallback: "Usenet streams that played on your servers lately come first among their add-on's streams. Incomplete ones always go last."
-                ),
-                isOn: $playedFirst,
-                accentColor: accentColor
-            )
-
-            SettingsToggleRow(
-                title: L10n.string("usenet_prefer_own_title", fallback: "Always Use My Servers"),
-                subtitle: L10n.string("usenet_prefer_own_subtitle", fallback: "Ignore servers an add-on sends with its streams. When off, yours are the fallback."),
-                isOn: $prefersOwnServers,
-                accentColor: accentColor
+                action: { showingUsenetSettings = true }
             )
 
             // Written only from the toggle: a profile that never chose leaves
@@ -28213,6 +31545,152 @@ private struct UsenetSettingsSection: View {
                 accentColor: accentColor
             )
         }
+        .onReceive(NotificationCenter.default.publisher(for: .usenetServersChanged)) { _ in
+            model.reload()
+            // An account pull may have brought servers and settings in.
+            syncToAccount = UsenetSettings.syncChoice() ?? false
+        }
+        .sheet(isPresented: $isAddingServer) {
+            UsenetServerEditSheet(server: nil, accentColor: accentColor)
+                .modifier(ClearPresentationBackgroundIfAvailable())
+        }
+        .fullScreenCover(item: $tuningServer) { server in
+            UsenetTuneSheet(server: server, accentColor: accentColor)
+        }
+        .sheet(item: $editingServer) { server in
+            UsenetServerEditSheet(server: server, accentColor: accentColor)
+                .modifier(ClearPresentationBackgroundIfAvailable())
+        }
+        .settingsSearchPage(.usenetSettings, isPresented: $showingUsenetSettings)
+        .fullScreenCover(isPresented: $showingUsenetSettings) {
+            SettingsFeatureSettingsSheet(
+                title: L10n.string("usenet_more_settings_title", fallback: "Usenet Settings"),
+                subtitle: L10n.string(
+                    "usenet_more_settings_manage_subtitle",
+                    fallback: "Buffering, speed limits, availability checks, and fallback apply to both your own servers and servers sent by add-ons."
+                )
+            ) {
+                UsenetMoreSettingsSection(accentColor: accentColor)
+            }
+            .modifier(ClearPresentationBackgroundIfAvailable())
+        }
+    }
+}
+
+private struct UsenetMoreSettingsSection: View {
+    let accentColor: Color
+
+    @State private var profile = UsenetSettings.profile().rawValue
+    @State private var prefersOwnServers = UsenetSettings.prefersOwnServers()
+    @State private var speedLimit = String(UsenetSettings.speedLimitMbps())
+    @State private var autoCheck = String(UsenetSettings.autoCheckCount())
+    @State private var pipeline = String(UsenetSettings.pipelineDepth())
+    @State private var playedFirst = UsenetSettings.playedFirst()
+    @State private var autoFallback = UsenetSettings.autoFallback()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            SettingsGroup(
+                title: L10n.string("usenet_performance_group_title", fallback: "Performance & Buffering"),
+                subtitle: L10n.string(
+                    "usenet_performance_group_subtitle",
+                    fallback: "Memory, download speed, request pipelining, and disk read-ahead"
+                )
+            ) {
+                SettingsChoiceRow(
+                    title: L10n.string("usenet_profile_title", fallback: "Performance Profile"),
+                    subtitle: L10n.string("usenet_profile_subtitle", fallback: "Memory for buffered articles and how far ahead to read (32 / 64 / 128 MB)"),
+                    selection: $profile,
+                    options: UsenetMemoryProfile.allCases.map(\.rawValue),
+                    optionLabels: Dictionary(uniqueKeysWithValues: UsenetMemoryProfile.allCases.map { ($0.rawValue, $0.title) }),
+                    accentColor: accentColor
+                )
+
+                SettingsChoiceRow(
+                    title: L10n.string("usenet_speed_limit_title", fallback: "Speed Limit"),
+                    subtitle: L10n.string("usenet_speed_limit_subtitle", fallback: "Cap downloads while playing so buffering doesn't saturate your connection. 1080p needs about 5–10 Mbit/s, 4K remux up to 80."),
+                    selection: $speedLimit,
+                    options: UsenetSettings.speedLimitOptions.map(String.init),
+                    optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.speedLimitOptions.map {
+                        (String($0), $0 == 0 ? L10n.string("usenet_speed_unlimited", fallback: "Unlimited") : "\($0) Mbit/s")
+                    }),
+                    accentColor: accentColor
+                )
+
+                SettingsChoiceRow(
+                    title: L10n.string("usenet_pipeline_title", fallback: "Requests per Connection"),
+                    subtitle: L10n.string(
+                        "usenet_pipeline_subtitle",
+                        fallback: "Read-ahead asks each connection for several articles at once instead of waiting for the server between them. Helps with few connections or a distant server; what the player waits for always comes first."
+                    ),
+                    selection: $pipeline,
+                    options: UsenetSettings.pipelineOptions.map(String.init),
+                    optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.pipelineOptions.map {
+                        (String($0), $0 == 1 ? L10n.string("usenet_pipeline_off", fallback: "Off") : "\($0)")
+                    }),
+                    accentColor: accentColor,
+                    subtitleLineLimit: 4
+                )
+
+                UsenetDiskReadAheadRows(accentColor: accentColor)
+            }
+
+            SettingsGroup(
+                title: L10n.string("usenet_streams_group_title", fallback: "Streams & Fallback"),
+                subtitle: L10n.string(
+                    "usenet_streams_group_subtitle",
+                    fallback: "Availability checks, stream ordering, fallback behavior, and server selection"
+                )
+            ) {
+                SettingsChoiceRow(
+                    title: L10n.string("usenet_auto_check_title", fallback: "Check Availability on Usenet"),
+                    subtitle: L10n.string(
+                        "usenet_auto_check_subtitle",
+                        fallback: "When the stream list opens, the first Usenet streams are checked on your servers and each card shows the result. Every check downloads the stream's NZB, which counts against your indexer's API and download limits, so a premium indexer account is recommended."
+                    ),
+                    selection: $autoCheck,
+                    options: UsenetSettings.autoCheckOptions.map(String.init),
+                    optionLabels: Dictionary(uniqueKeysWithValues: UsenetSettings.autoCheckOptions.map { count -> (String, String) in
+                        let label: String
+                        switch count {
+                        case 0: label = L10n.string("usenet_auto_check_off", fallback: "Off")
+                        case -1: label = L10n.string("usenet_auto_check_all", fallback: "All")
+                        default: label = L10n.format("usenet_auto_check_first", fallback: "First %d", count)
+                        }
+                        return (String(count), label)
+                    }),
+                    accentColor: accentColor,
+                    subtitleLineLimit: 4
+                )
+
+                SettingsToggleRow(
+                    title: L10n.string("usenet_played_first_title", fallback: "Played Releases First"),
+                    subtitle: L10n.string(
+                        "usenet_played_first_subtitle",
+                        fallback: "Usenet streams that played on your servers lately come first among their add-on's streams. Incomplete ones always go last."
+                    ),
+                    isOn: $playedFirst,
+                    accentColor: accentColor
+                )
+
+                SettingsToggleRow(
+                    title: L10n.string("usenet_auto_fallback_title", fallback: "Automatic Usenet Fallback"),
+                    subtitle: L10n.string(
+                        "usenet_auto_fallback_subtitle",
+                        fallback: "Try up to 5 following Usenet sources when an NZB fails during preparation or playback."
+                    ),
+                    isOn: $autoFallback,
+                    accentColor: accentColor
+                )
+
+                SettingsToggleRow(
+                    title: L10n.string("usenet_prefer_own_title", fallback: "Always Use My Servers"),
+                    subtitle: L10n.string("usenet_prefer_own_subtitle", fallback: "Ignore servers an add-on sends with its streams. When off, yours are the fallback."),
+                    isOn: $prefersOwnServers,
+                    accentColor: accentColor
+                )
+            }
+        }
         .onChange(of: profile) { _, value in
             UsenetSettings.setProfile(UsenetMemoryProfile(rawValue: value) ?? .balanced)
         }
@@ -28231,24 +31709,13 @@ private struct UsenetSettingsSection: View {
         .onChange(of: playedFirst) { _, value in
             UsenetSettings.setPlayedFirst(value)
         }
+        .onChange(of: autoFallback) { _, value in
+            UsenetSettings.setAutoFallback(value)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .usenetServersChanged)) { _ in
-            model.reload()
-            // An account pull may have brought servers and settings in.
-            syncToAccount = UsenetSettings.syncChoice() ?? false
             profile = UsenetSettings.profile().rawValue
             prefersOwnServers = UsenetSettings.prefersOwnServers()
             speedLimit = String(UsenetSettings.speedLimitMbps())
-        }
-        .sheet(isPresented: $isAddingServer) {
-            UsenetServerEditSheet(server: nil, accentColor: accentColor)
-                .modifier(ClearPresentationBackgroundIfAvailable())
-        }
-        .fullScreenCover(item: $tuningServer) { server in
-            UsenetTuneSheet(server: server, accentColor: accentColor)
-        }
-        .sheet(item: $editingServer) { server in
-            UsenetServerEditSheet(server: server, accentColor: accentColor)
-                .modifier(ClearPresentationBackgroundIfAvailable())
         }
     }
 }
@@ -28540,11 +32007,15 @@ private struct AIOStreamsHostSummaryCard: View {
         SettingsFeatureSummaryCard(
             featureName: "AIOStreams",
             status: status,
-            actionSubtitle: "The original AIOStreams in Node.js on this Apple TV: start it, open its configuration page, update it and see how it runs",
+            actionSubtitle: L10n.string(
+                "tvos_settings_aiostreams_host_subtitle",
+                fallback: "The original AIOStreams in Node.js on this Apple TV: start it, open its configuration page, update it and see how it runs"
+            ),
             accentColor: accentColor
         ) {
             showingSheet = true
         }
+        .settingsSearchPage(.aioStreams, isPresented: $showingSheet)
         .sheet(isPresented: $showingSheet) {
             AIOStreamsHostSheet(accentColor: accentColor)
                 .modifier(ClearPresentationBackgroundIfAvailable())
@@ -28554,11 +32025,11 @@ private struct AIOStreamsHostSummaryCard: View {
     private var status: String {
         let version = aio.packageVersion.isEmpty ? "" : " · AIOStreams \(aio.packageVersion)"
         switch aio.phase {
-        case .running: return "Running" + version
-        case .starting: return "Starting…"
-        case .stopped: return "Not running"
-        case .notAnswering: return "Started, but not answering"
-        case .exited: return "Node.js stopped"
+        case .running: return L10n.string("tvos_settings_aiostreams_status_running", fallback: "Running") + version
+        case .starting: return L10n.string("tvos_settings_aiostreams_status_starting", fallback: "Starting…")
+        case .stopped: return L10n.string("tvos_settings_aiostreams_status_not_running", fallback: "Not running")
+        case .notAnswering: return L10n.string("tvos_settings_aiostreams_status_not_answering", fallback: "Started, but not answering")
+        case .exited: return L10n.string("tvos_settings_aiostreams_status_exited", fallback: "Node.js stopped")
         case .unavailable(let reason): return reason
         }
     }
@@ -28586,8 +32057,14 @@ private struct AIOStreamsHostSheet: View {
                             .foregroundColor(statusColor)
                         if let page = aio.configurationPageURL, aio.phase == .running {
                             Text(aio.manifestURL == nil
-                                ? "Configuration page — open it in a browser on your computer (it is not an add-on address):"
-                                : "Configuration page — scan or open in a browser to edit your configuration (it is not an add-on address):")
+                                ? L10n.string(
+                                    "tvos_settings_aiostreams_config_prompt_initial",
+                                    fallback: "Configuration page — open it in a browser on your computer (it is not an add-on address):"
+                                )
+                                : L10n.string(
+                                    "tvos_settings_aiostreams_config_prompt_edit",
+                                    fallback: "Configuration page — scan or open in a browser to edit your configuration (it is not an add-on address):"
+                                ))
                                 .font(.system(size: 18, weight: .medium))
                                 .foregroundColor(.white.opacity(0.65))
                                 .fixedSize(horizontal: false, vertical: true)
@@ -28619,17 +32096,23 @@ private struct AIOStreamsHostSheet: View {
 
                 if aio.phase == .stopped {
                     SettingsActionRow(
-                        title: "Start AIOStreams",
-                        subtitle: "The first start unpacks AIOStreams, which takes a while. It then runs until Nuvio is closed.",
-                        value: "Start",
+                        title: L10n.string("tvos_settings_aiostreams_start_title", fallback: "Start AIOStreams"),
+                        subtitle: L10n.string(
+                            "tvos_settings_aiostreams_start_subtitle",
+                            fallback: "The first start unpacks AIOStreams, which takes a while. It then runs until Nuvio is closed."
+                        ),
+                        value: L10n.string("tvos_settings_aiostreams_start_value", fallback: "Start"),
                         accentColor: accentColor
                     ) {
                         aio.start()
                     }
                     SettingsActionRow(
-                        title: "Test Node.js only",
-                        subtitle: "Runs only Node.js with a short test, without AIOStreams. Close and reopen Nuvio afterwards to start AIOStreams.",
-                        value: "Test",
+                        title: L10n.string("tvos_settings_aiostreams_test_node_title", fallback: "Test Node.js only"),
+                        subtitle: L10n.string(
+                            "tvos_settings_aiostreams_test_node_subtitle",
+                            fallback: "Runs only Node.js with a short test, without AIOStreams. Close and reopen Nuvio afterwards to start AIOStreams."
+                        ),
+                        value: L10n.string("tvos_settings_aiostreams_test_value", fallback: "Test"),
                         accentColor: accentColor
                     ) {
                         aio.testNodeOnly()
@@ -28637,27 +32120,30 @@ private struct AIOStreamsHostSheet: View {
                 }
 
                 SettingsToggleRow(
-                    title: "Start with Nuvio",
-                    subtitle: "Run AIOStreams whenever Nuvio runs",
+                    title: L10n.string("tvos_settings_aiostreams_auto_start_title", fallback: "Start with Nuvio"),
+                    subtitle: L10n.string("tvos_settings_aiostreams_auto_start_subtitle", fallback: "Run AIOStreams whenever Nuvio runs"),
                     isOn: Binding(get: { aio.autoStart }, set: { aio.setAutoStart($0) }),
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Keep the configuration page address",
-                    subtitle: "The address and QR code stay the same while the Apple TV keeps its network address, so a bookmark on your computer keeps working (a fixed address for the Apple TV in your router keeps it so). The page still opens only while this window is open. Turning it off makes a new address.",
+                    title: L10n.string("tvos_settings_aiostreams_keep_address_title", fallback: "Keep the configuration page address"),
+                    subtitle: L10n.string(
+                        "tvos_settings_aiostreams_keep_address_subtitle",
+                        fallback: "The address and QR code stay the same while the Apple TV keeps its network address, so a bookmark on your computer keeps working (a fixed address for the Apple TV in your router keeps it so). The page still opens only while this window is open. Turning it off makes a new address."
+                    ),
                     isOn: Binding(get: { aio.keepSetupAddress }, set: { aio.setKeepSetupAddress($0) }),
                     accentColor: accentColor
                 )
 
-                Text("Version")
+                Text(L10n.string("tvos_settings_aiostreams_version_header", fallback: "Version"))
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(.white)
 
                 SettingsActionRow(
-                    title: "Check for updates",
+                    title: L10n.string("tvos_settings_check_updates", fallback: "Check for updates"),
                     subtitle: versionLine,
-                    value: "Check",
+                    value: L10n.string("tvos_settings_aiostreams_check_value", fallback: "Check"),
                     accentColor: accentColor
                 ) {
                     Task { await aio.checkForUpdates() }
@@ -28665,9 +32151,12 @@ private struct AIOStreamsHostSheet: View {
 
                 if aio.phase == .running {
                     SettingsActionRow(
-                        title: "Update AIOStreams",
-                        subtitle: aio.updateStatus ?? "Installs the newest version from the source while this one keeps running; it starts with the next start of Nuvio",
-                        value: aio.updating ? "…" : "Update",
+                        title: L10n.string("tvos_settings_aiostreams_update_title", fallback: "Update AIOStreams"),
+                        subtitle: aio.updateStatus ?? L10n.string(
+                            "tvos_settings_aiostreams_update_subtitle",
+                            fallback: "Installs the newest version from the source while this one keeps running; it starts with the next start of Nuvio"
+                        ),
+                        value: aio.updating ? "…" : L10n.string("tvos_settings_aiostreams_update_value", fallback: "Update"),
                         accentColor: accentColor
                     ) {
                         Task { await aio.update() }
@@ -28676,9 +32165,9 @@ private struct AIOStreamsHostSheet: View {
 
                 if let previous = aio.previousVersion, !aio.usePreviousAtNextStart {
                     SettingsActionRow(
-                        title: "Use the previous version",
-                        subtitle: "\(previous), from the next start of Nuvio",
-                        value: "Use",
+                        title: L10n.string("tvos_settings_aiostreams_previous_version_title", fallback: "Use the previous version"),
+                        subtitle: L10n.format("tvos_settings_aiostreams_previous_version_subtitle", fallback: "%@, from the next start of Nuvio", previous),
+                        value: L10n.string("tvos_settings_aiostreams_use_value", fallback: "Use"),
                         accentColor: accentColor
                     ) {
                         aio.usePreviousVersion()
@@ -28686,8 +32175,11 @@ private struct AIOStreamsHostSheet: View {
                 }
 
                 SettingsTextFieldRow(
-                    title: "Source",
-                    subtitle: "AIOStreams' official image, another image or the address of a package (aio.tar.gz) — from the next start",
+                    title: L10n.string("tvos_settings_aiostreams_source_title", fallback: "Source"),
+                    subtitle: L10n.string(
+                        "tvos_settings_aiostreams_source_subtitle",
+                        fallback: "AIOStreams' official image, another image or the address of a package (aio.tar.gz) — from the next start"
+                    ),
                     placeholder: AIOStreamsHost.defaultSource,
                     text: $sourceDraft,
                     fieldWidth: 560,
@@ -28696,9 +32188,9 @@ private struct AIOStreamsHostSheet: View {
 
                 if aio.source != AIOStreamsHost.defaultSource {
                     SettingsActionRow(
-                        title: "Restore the default source",
+                        title: L10n.string("tvos_settings_aiostreams_restore_source_title", fallback: "Restore the default source"),
                         subtitle: AIOStreamsHost.defaultSource,
-                        value: "Restore",
+                        value: L10n.string("tvos_settings_aiostreams_restore_value", fallback: "Restore"),
                         accentColor: accentColor
                     ) {
                         aio.resetSource()
@@ -28707,17 +32199,26 @@ private struct AIOStreamsHostSheet: View {
                 }
 
                 SettingsToggleRow(
-                    title: "Detailed AIOStreams log",
-                    subtitle: "Every request in the log, not only warnings and errors (from the next start)",
+                    title: L10n.string("tvos_settings_aiostreams_detailed_log_title", fallback: "Detailed AIOStreams log"),
+                    subtitle: L10n.string(
+                        "tvos_settings_aiostreams_detailed_log_subtitle",
+                        fallback: "Every request in the log, not only warnings and errors (from the next start)"
+                    ),
                     isOn: Binding(get: { aio.detailedLog }, set: { aio.setDetailedLog($0) }),
                     accentColor: accentColor
                 )
 
                 SettingsToggleRow(
-                    title: "Use the AIOStreams Addon",
+                    title: L10n.string("tvos_settings_aiostreams_use_addon_title", fallback: "Use the AIOStreams Addon"),
                     subtitle: aio.manifestURL == nil
-                        ? "Save a configuration on the page and Nuvio adds the addon (on this Apple TV only)"
-                        : "Its streams and catalogs next to your add-ons, on this Apple TV only",
+                        ? L10n.string(
+                            "tvos_settings_aiostreams_use_addon_subtitle_unconfigured",
+                            fallback: "Save a configuration on the page and Nuvio adds the addon (on this Apple TV only)"
+                        )
+                        : L10n.string(
+                            "tvos_settings_aiostreams_use_addon_subtitle_configured",
+                            fallback: "Its streams and catalogs next to your add-ons, on this Apple TV only"
+                        ),
                     isOn: Binding(get: { aio.addonEnabled }, set: { aio.setAddonEnabled($0) }),
                     accentColor: accentColor
                 )
@@ -28725,16 +32226,22 @@ private struct AIOStreamsHostSheet: View {
                 // Written only from here: an Apple TV that never chose leaves the
                 // account's copy alone (see AIOSettingsSync).
                 SettingsToggleRow(
-                    title: "Save to Nuvio Account",
-                    subtitle: "Keep these settings and your configuration with its password in this profile of your Nuvio account, so a reinstall or another Apple TV gets them back (each runs its own AIOStreams). Stored like debrid keys. Turning it off removes them from the account.",
+                    title: L10n.string("tvos_settings_aiostreams_save_account_title", fallback: "Save to Nuvio Account"),
+                    subtitle: L10n.string(
+                        "tvos_settings_aiostreams_save_account_subtitle",
+                        fallback: "Keep these settings and your configuration with its password in this profile of your Nuvio account, so a reinstall or another Apple TV gets them back (each runs its own AIOStreams). Stored like debrid keys. Turning it off removes them from the account."
+                    ),
                     isOn: Binding(get: { aio.syncToAccount }, set: { aio.setSyncToAccount($0) }),
                     accentColor: accentColor
                 )
 
                 SettingsActionRow(
-                    title: "Anime searches",
-                    subtitle: "With the AniList integration, an AniList title: \(aio.animeRequest.explanation)"
-                        + (aio.lastAnimeSearch.map { "\nLast: \($0)" } ?? ""),
+                    title: L10n.string("tvos_settings_aiostreams_anime_searches_title", fallback: "Anime searches"),
+                    subtitle: L10n.format(
+                        "tvos_settings_aiostreams_anime_searches_subtitle",
+                        fallback: "With the AniList integration, an AniList title: %@",
+                        aio.animeRequest.explanation
+                    ) + (aio.lastAnimeSearch.map { "\n" + L10n.format("tvos_settings_aiostreams_last_search", fallback: "Last: %@", $0) } ?? ""),
                     value: aio.animeRequest.label,
                     accentColor: accentColor
                 ) {
@@ -28742,10 +32249,14 @@ private struct AIOStreamsHostSheet: View {
                 }
 
                 SettingsActionRow(
-                    title: "Node.js memory limit",
-                    subtitle: "How far AIOStreams' memory may grow before Node.js frees it, from the next start. tvOS closes Nuvio when Nuvio and AIOStreams together pass its own limit. By Apple TV: half of what tvOS allows Nuvio more when AIOStreams starts (384–1024 MB)."
-                        + (aio.appliedNodeMemoryLimit.map { "\nNow: \($0) MB" } ?? ""),
-                    value: aio.nodeMemoryLimit == 0 ? "By Apple TV" : "\(aio.nodeMemoryLimit) MB",
+                    title: L10n.string("tvos_settings_aiostreams_memory_limit_title", fallback: "Node.js memory limit"),
+                    subtitle: L10n.string(
+                        "tvos_settings_aiostreams_memory_limit_subtitle",
+                        fallback: "How far AIOStreams' memory may grow before Node.js frees it, from the next start. tvOS closes Nuvio when Nuvio and AIOStreams together pass its own limit. By Apple TV: half of what tvOS allows Nuvio more when AIOStreams starts (384–1024 MB)."
+                    ) + (aio.appliedNodeMemoryLimit.map { "\n" + L10n.format("tvos_settings_aiostreams_memory_now", fallback: "Now: %d MB", $0) } ?? ""),
+                    value: aio.nodeMemoryLimit == 0
+                        ? L10n.string("tvos_settings_aiostreams_memory_by_apple_tv", fallback: "By Apple TV")
+                        : "\(aio.nodeMemoryLimit) MB",
                     accentColor: accentColor
                 ) {
                     aio.cycleNodeMemoryLimit()
@@ -28753,7 +32264,7 @@ private struct AIOStreamsHostSheet: View {
 
                 if let previous = aio.previousRun, aio.phase == .stopped || previous.unexpected {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Last run" + (previous.date.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""))
+                        Text(L10n.string("tvos_settings_aiostreams_last_run", fallback: "Last run") + (previous.date.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? ""))
                             .font(.system(size: 22, weight: .bold))
                             .foregroundColor(.white)
                         Text(previous.summary)
@@ -28769,7 +32280,7 @@ private struct AIOStreamsHostSheet: View {
 
                 if !aio.logLines.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Log")
+                        Text(L10n.string("tvos_settings_aiostreams_log", fallback: "Log"))
                             .font(.system(size: 22, weight: .bold))
                             .foregroundColor(.white)
                         ForEach(Array(aio.logLines.suffix(80).enumerated()), id: \.offset) { _, line in
@@ -28779,9 +32290,9 @@ private struct AIOStreamsHostSheet: View {
                 }
 
                 SettingsActionRow(
-                    title: "Done",
-                    subtitle: "AIOStreams keeps running",
-                    value: "Close",
+                    title: L10n.string("action_done", fallback: "Done"),
+                    subtitle: L10n.string("tvos_settings_aiostreams_keeps_running", fallback: "AIOStreams keeps running"),
+                    value: L10n.string("action_close", fallback: "Close"),
                     accentColor: accentColor
                 ) {
                     dismiss()
@@ -28832,13 +32343,13 @@ private struct AIOStreamsHostSheet: View {
 
     private var statusText: String {
         switch aio.phase {
-        case .stopped: return "Not running"
-        case .starting: return aio.runKind == .nodeTest ? "Testing Node.js…" : (aio.installProgress ?? "Starting…")
-        case .running: return "Running"
-        case .notAnswering: return "Started, but not answering"
+        case .stopped: return L10n.string("tvos_settings_aiostreams_status_not_running", fallback: "Not running")
+        case .starting: return aio.runKind == .nodeTest ? L10n.string("tvos_settings_aiostreams_status_testing_node", fallback: "Testing Node.js…") : (aio.installProgress ?? L10n.string("tvos_settings_aiostreams_status_starting", fallback: "Starting…"))
+        case .running: return L10n.string("tvos_settings_aiostreams_status_running", fallback: "Running")
+        case .notAnswering: return L10n.string("tvos_settings_aiostreams_status_not_answering", fallback: "Started, but not answering")
         case .exited(let code) where aio.runKind == .nodeTest:
-            return "Node.js test finished (\(code)) — close and reopen Nuvio to start AIOStreams"
-        case .exited(let code): return "Node.js stopped (\(code)) — restart Nuvio to try again"
+            return L10n.format("tvos_settings_aiostreams_status_test_finished", fallback: "Node.js test finished (%d) — close and reopen Nuvio to start AIOStreams", code)
+        case .exited(let code): return L10n.format("tvos_settings_aiostreams_status_exited_code", fallback: "Node.js stopped (%d) — restart Nuvio to try again", code)
         case .unavailable(let reason): return reason
         }
     }
@@ -28853,21 +32364,26 @@ private struct AIOStreamsHostSheet: View {
     }
 
     private var versionLine: String {
-        var parts = ["Installed: \(aio.packageVersion.isEmpty ? "none yet" : aio.packageVersion)"]
-        if let pending = aio.pendingVersion { parts.append("\(pending) after a restart") }
-        if let latest = aio.latestVersion { parts.append("newest: \(latest)") }
+        let installedValue = aio.packageVersion.isEmpty ? L10n.string("tvos_settings_aiostreams_version_none", fallback: "none yet") : aio.packageVersion
+        var parts = [L10n.format("tvos_settings_aiostreams_version_installed", fallback: "Installed: %@", installedValue)]
+        if let pending = aio.pendingVersion { parts.append(L10n.format("tvos_settings_aiostreams_version_pending", fallback: "%@ after a restart", pending)) }
+        if let latest = aio.latestVersion { parts.append(L10n.format("tvos_settings_aiostreams_version_newest", fallback: "newest: %@", latest)) }
         if let status = aio.updateStatus, aio.phase != .running { parts.append(status) }
         return parts.joined(separator: " · ")
     }
 
     private var details: String {
         var parts: [String] = []
-        if let seconds = aio.startupSeconds { parts.append(String(format: "Ready in %.1f s", seconds)) }
+        if let seconds = aio.startupSeconds { parts.append(String(format: L10n.string("tvos_settings_aiostreams_ready_in", fallback: "Ready in %.1f s"), seconds)) }
         if let node = aio.nodeMemoryMB { parts.append("Node.js \(node) MB") }
-        if let app = aio.appMemoryMB { parts.append("Nuvio in total \(app) MB") }
-        parts.append(aio.manifestURL == nil ? "No configuration saved yet" : "Addon added")
-        parts.append(aio.hasBackup ? "Configuration backed up" : "No backup yet")
-        if let warmUp = aio.lastWarmUp { parts.append("Warm-up: \(warmUp)") }
+        if let app = aio.appMemoryMB { parts.append(L10n.format("tvos_settings_aiostreams_nuvio_total_mb", fallback: "Nuvio in total %d MB", app)) }
+        parts.append(aio.manifestURL == nil
+            ? L10n.string("tvos_settings_aiostreams_no_config", fallback: "No configuration saved yet")
+            : L10n.string("tvos_settings_aiostreams_addon_added", fallback: "Addon added"))
+        parts.append(aio.hasBackup
+            ? L10n.string("tvos_settings_aiostreams_backed_up", fallback: "Configuration backed up")
+            : L10n.string("tvos_settings_aiostreams_no_backup", fallback: "No backup yet"))
+        if let warmUp = aio.lastWarmUp { parts.append(L10n.format("tvos_settings_aiostreams_warmup", fallback: "Warm-up: %@", warmUp)) }
         return parts.joined(separator: " · ")
     }
 }

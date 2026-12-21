@@ -2547,6 +2547,138 @@ final class StreamsDiscoveryTests: XCTestCase {
         XCTAssertEqual(subtitles.map(\.url), ["https://subs.example/en.srt"])
         XCTAssertEqual(subtitles.first?.source, "OpenSubtitles")
     }
+
+    func testCachedOnlyFilteredOutAllStreamsDetectsHiddenUncachedTorrentStreams() {
+        let cometStream = NuvioStream(
+            url: "https://comet.example/resolve/torbox/hash123",
+            name: "[TORRENT 🧲] Comet 2160p",
+            description: "You.Can.See.Everything.2026.2160p.WEB-DL.H.265\n💾 31.0 GB 🔎 DebridAccount|torbox",
+            addonName: "Comet"
+        )
+        let group = AddonStreamGroup(
+            addonId: "addon:comet:https://comet.example/manifest.json",
+            displayName: "Comet",
+            streams: [cometStream],
+            isLoading: false
+        )
+
+        XCTAssertTrue(
+            StreamPickerListBuilder.cachedOnlyFilteredOutAllStreams(
+                streams: [cometStream],
+                groups: [group],
+                selectedAddonId: nil,
+                includeDebrid: true,
+                cachedOnly: true,
+                preserveAddonStreams: false,
+                displayedCount: 0
+            )
+        )
+        XCTAssertFalse(
+            StreamPickerListBuilder.cachedOnlyFilteredOutAllStreams(
+                streams: [cometStream],
+                groups: [group],
+                selectedAddonId: nil,
+                includeDebrid: true,
+                cachedOnly: false,
+                preserveAddonStreams: false,
+                displayedCount: 0
+            )
+        )
+        XCTAssertFalse(
+            StreamPickerListBuilder.cachedOnlyFilteredOutAllStreams(
+                streams: [cometStream],
+                groups: [group],
+                selectedAddonId: nil,
+                includeDebrid: true,
+                cachedOnly: true,
+                preserveAddonStreams: false,
+                displayedCount: 1
+            )
+        )
+        XCTAssertFalse(
+            StreamPickerListBuilder.cachedOnlyFilteredOutAllStreams(
+                streams: [],
+                groups: [],
+                selectedAddonId: nil,
+                includeDebrid: true,
+                cachedOnly: true,
+                preserveAddonStreams: false,
+                displayedCount: 0
+            )
+        )
+    }
+
+    func testShowsCachedOnlyFilterRemainsVisibleWhenActiveWithoutBuiltInDebrid() {
+        XCTAssertTrue(
+            StreamPickerListBuilder.showsCachedOnlyFilter(
+                debridEnabled: false,
+                cachedOnlyPreference: true,
+                contentType: "movie"
+            )
+        )
+        XCTAssertFalse(
+            StreamPickerListBuilder.showsCachedOnlyFilter(
+                debridEnabled: false,
+                cachedOnlyPreference: false,
+                contentType: "movie"
+            )
+        )
+        XCTAssertTrue(
+            StreamPickerListBuilder.showsCachedOnlyFilter(
+                debridEnabled: true,
+                cachedOnlyPreference: false,
+                contentType: "series"
+            )
+        )
+        XCTAssertFalse(
+            StreamPickerListBuilder.showsCachedOnlyFilter(
+                debridEnabled: true,
+                cachedOnlyPreference: true,
+                contentType: "tv"
+            )
+        )
+    }
+
+    func testSameTitleDiscoveryDoesNotReuseResultsAfterProfileChanges() {
+        let key = StreamsRepository.requestKey(type: "movie", videoId: "tt1234567")
+        let providerURL = URL(string: "https://opensubtitles-v3.strem.io/manifest.json")!
+
+        XCTAssertTrue(StreamsRepository.requestConfigurationMatches(
+            activeRequestKey: key,
+            requestKey: key,
+            activeAddonManifestURLs: [providerURL],
+            configuredAddonManifestURLs: [providerURL],
+            activeProfileID: "1",
+            currentProfileID: "1"
+        ))
+        XCTAssertFalse(StreamsRepository.requestConfigurationMatches(
+            activeRequestKey: key,
+            requestKey: key,
+            activeAddonManifestURLs: [providerURL],
+            configuredAddonManifestURLs: [providerURL],
+            activeProfileID: "1",
+            currentProfileID: "2"
+        ))
+    }
+
+    @MainActor
+    func testStreamsRepositoryResetForProfileChangeClearsCachedState() {
+        let profileID = "streams-reset-\(UUID().uuidString)"
+        ProfileSettings.setActiveProfile(profileID, isPrimary: false)
+        defer {
+            StreamsRepository.shared.resetForProfileChange()
+            ProfileSettings.clearActiveProfile()
+            UserDefaults.standard.removePersistentDomain(forName: "nuvio.tv.profile.settings.\(profileID)")
+        }
+
+        StreamsRepository.shared.load(type: "movie", videoId: "tt1234567")
+        XCTAssertEqual(StreamsRepository.shared.state.requestKey, "movie::tt1234567::::")
+
+        StreamsRepository.shared.resetForProfileChange()
+        XCTAssertNil(StreamsRepository.shared.state.requestKey)
+        XCTAssertTrue(StreamsRepository.shared.state.groups.isEmpty)
+        XCTAssertFalse(StreamsRepository.shared.state.isAnyLoading)
+    }
 }
 
 private final class MemoryJellyfinCredentialStorage: JellyfinCredentialStorage {
@@ -2595,5 +2727,167 @@ private final class MockStreamHTTPURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
+
+final class NextEpisodeEarlyMatchTests: XCTestCase {
+    func testStaleRequestActionHandlesTimedOutInFlightRequests() {
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: true,
+                isAnyLoading: true,
+                hasTimedOut: true,
+                hasPlayableStream: true,
+                forceRefresh: false
+            ),
+            .returnExistingPlayable
+        )
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: true,
+                isAnyLoading: true,
+                hasTimedOut: true,
+                hasPlayableStream: false,
+                forceRefresh: false
+            ),
+            .forceRefresh
+        )
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: true,
+                isAnyLoading: true,
+                hasTimedOut: false,
+                hasPlayableStream: false,
+                forceRefresh: false
+            ),
+            .reuseCurrent
+        )
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: true,
+                isAnyLoading: false,
+                hasTimedOut: true,
+                hasPlayableStream: false,
+                forceRefresh: false
+            ),
+            .reuseCurrent
+        )
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: false,
+                isAnyLoading: true,
+                hasTimedOut: true,
+                hasPlayableStream: false,
+                forceRefresh: false
+            ),
+            .reuseCurrent
+        )
+        XCTAssertEqual(
+            StreamsRepository.staleRequestAction(
+                requestMatchesKey: true,
+                isAnyLoading: true,
+                hasTimedOut: true,
+                hasPlayableStream: true,
+                forceRefresh: true
+            ),
+            .reuseCurrent
+        )
+    }
+
+    func testStreamMatchesPreferredBingeGroupFiltersIneligibleCandidates() {
+        let target = StreamEpisodeTarget(season: 1, episode: 2, allowsMismatch: true)
+        let matchingDirect = NuvioStream(
+            url: "https://cdn.example.com/Show.S01E02.2160p.mkv",
+            name: "Torrentio 4K",
+            description: nil,
+            addonName: "Torrentio",
+            filename: "Show.S01E02.2160p.mkv",
+            bingeGroup: "torrentio|4k|hdr"
+        )
+        XCTAssertTrue(
+            ContentView.streamMatchesPreferredBingeGroup(
+                matchingDirect,
+                preferredBingeGroup: "TORRENTIO|4K|HDR",
+                episodeTarget: target,
+                includeDebridOrTorrent: false,
+                cachedOnly: false
+            )
+        )
+        XCTAssertFalse(
+            ContentView.streamMatchesPreferredBingeGroup(
+                matchingDirect,
+                preferredBingeGroup: "other|group",
+                episodeTarget: target,
+                includeDebridOrTorrent: false,
+                cachedOnly: false
+            )
+        )
+        XCTAssertFalse(
+            ContentView.streamMatchesPreferredBingeGroup(
+                matchingDirect,
+                preferredBingeGroup: "torrentio|4k|hdr",
+                episodeTarget: target,
+                includeDebridOrTorrent: false,
+                cachedOnly: false,
+                excludingURLs: ["https://cdn.example.com/Show.S01E02.2160p.mkv"]
+            )
+        )
+
+        let mismatchedEpisode = NuvioStream(
+            url: "https://cdn.example.com/Show.S01E03.2160p.mkv",
+            name: "Torrentio 4K",
+            description: nil,
+            addonName: "Torrentio",
+            filename: "Show.S01E03.2160p.mkv",
+            bingeGroup: "torrentio|4k|hdr"
+        )
+        XCTAssertFalse(
+            ContentView.streamMatchesPreferredBingeGroup(
+                mismatchedEpisode,
+                preferredBingeGroup: "torrentio|4k|hdr",
+                episodeTarget: target,
+                includeDebridOrTorrent: false,
+                cachedOnly: false
+            )
+        )
+
+        let uncachedTorrent = NuvioStream(
+            url: nil,
+            name: "Torrentio 4K",
+            description: nil,
+            addonName: "Torrentio",
+            infoHash: "0123456789abcdef0123456789abcdef01234567",
+            filename: "Show.S01E02.2160p.mkv",
+            bingeGroup: "torrentio|4k|hdr",
+            isCached: false
+        )
+        XCTAssertFalse(
+            ContentView.streamMatchesPreferredBingeGroup(
+                uncachedTorrent,
+                preferredBingeGroup: "torrentio|4k|hdr",
+                episodeTarget: target,
+                includeDebridOrTorrent: true,
+                cachedOnly: true
+            )
+        )
+        XCTAssertFalse(
+            ContentView.streamMatchesPreferredBingeGroup(
+                uncachedTorrent,
+                preferredBingeGroup: "torrentio|4k|hdr",
+                episodeTarget: target,
+                includeDebridOrTorrent: false,
+                cachedOnly: false
+            )
+        )
+        XCTAssertTrue(
+            ContentView.streamMatchesPreferredBingeGroup(
+                uncachedTorrent,
+                preferredBingeGroup: "torrentio|4k|hdr",
+                episodeTarget: target,
+                includeDebridOrTorrent: true,
+                cachedOnly: false
+            )
+        )
+    }
+}
+
 
 

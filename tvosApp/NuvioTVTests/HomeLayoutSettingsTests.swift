@@ -2742,6 +2742,25 @@ final class HomeLayoutSettingsTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
     }
 
+    func testPlayerParentalGuideSettingDefaultsOnAndPersists() {
+        XCTAssertEqual(SettingsKey.playerShowParentalGuide, "nuvio.tv.settings.playback.showParentalGuide")
+        XCTAssertTrue(SettingsKey.all.contains(SettingsKey.playerShowParentalGuide))
+
+        let suiteName = "PlayerParentalGuideSettingTest_\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+
+        XCTAssertTrue(PlayerParentalGuideSettings.isEnabled(in: defaults))
+
+        defaults.set(false, forKey: SettingsKey.playerShowParentalGuide)
+        XCTAssertFalse(PlayerParentalGuideSettings.isEnabled(in: defaults))
+
+        defaults.set(true, forKey: SettingsKey.playerShowParentalGuide)
+        XCTAssertTrue(PlayerParentalGuideSettings.isEnabled(in: defaults))
+
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
     func testFocusedPosterExpandingToBackdropPrefersBackgroundOverLandscapePoster() {
         let meta = NuvioMeta(
             id: "tt0903747",
@@ -3656,3 +3675,234 @@ final class DetailsParentalGuideTests: XCTestCase {
     }
 }
 
+/// Where focus goes on Home when Details or the player closes.
+final class TVHomeOverlayReturnTests: XCTestCase {
+    private let lastCard = "collection_moods\u{1}folder:cozy"
+
+    func testTheHeroSavesNoCardEvenWithACardUsedEarlier() {
+        XCTAssertNil(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: true,
+            restoreCardID: nil,
+            focusedCardID: nil,
+            lastFocusedCardID: lastCard
+        ))
+        // A card the rows still report as focused is no target either.
+        XCTAssertNil(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: true,
+            restoreCardID: nil,
+            focusedCardID: lastCard,
+            lastFocusedCardID: lastCard
+        ))
+    }
+
+    func testTheHeroGetsFocusBackWhateverCardIsSaved() {
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: true,
+            overlayRestoreCardID: nil,
+            pendingCardID: nil,
+            lastFocusedCardID: lastCard
+        ), .gridHero)
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: true,
+            overlayRestoreCardID: lastCard,
+            pendingCardID: lastCard,
+            lastFocusedCardID: lastCard
+        ), .gridHero)
+    }
+
+    func testACardSavesItselfFirstThenTheFocusedCardThenTheLastCard() {
+        XCTAssertEqual(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: false,
+            restoreCardID: "row\u{1}opened",
+            focusedCardID: "row\u{1}focused",
+            lastFocusedCardID: lastCard
+        ), "row\u{1}opened")
+        XCTAssertEqual(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: false,
+            restoreCardID: nil,
+            focusedCardID: "row\u{1}focused",
+            lastFocusedCardID: lastCard
+        ), "row\u{1}focused")
+        XCTAssertEqual(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: false,
+            restoreCardID: nil,
+            focusedCardID: nil,
+            lastFocusedCardID: lastCard
+        ), lastCard)
+    }
+
+    func testACardReturnsToTheCardSavedForIt() {
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: false,
+            overlayRestoreCardID: nil,
+            pendingCardID: "row\u{1}opened",
+            lastFocusedCardID: lastCard
+        ), .card("row\u{1}opened"))
+        // A restore already running for this return wins over the saved card.
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: false,
+            overlayRestoreCardID: "row\u{1}restoring",
+            pendingCardID: "row\u{1}opened",
+            lastFocusedCardID: lastCard
+        ), .card("row\u{1}restoring"))
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: false,
+            overlayRestoreCardID: nil,
+            pendingCardID: nil,
+            lastFocusedCardID: nil
+        ), .none)
+    }
+
+    func testTheHeroSavesNoCardEvenWhenACardIsPassed() {
+        XCTAssertNil(TVHomeOverlayReturn.savedCardID(
+            openedFromGridHero: true,
+            restoreCardID: "row\u{1}opened",
+            focusedCardID: nil,
+            lastFocusedCardID: nil
+        ))
+    }
+
+    /// After the hero's return, the flag and the saved cards are cleared, so a late Details
+    /// unmount finds only the card focus moved to since. TVHomeView stops that restore as a
+    /// duplicate of the hero's return.
+    func testWithOnlyTheLastCardTheReturnGoesToThatCard() {
+        XCTAssertEqual(TVHomeOverlayReturn.target(
+            openedFromGridHero: false,
+            overlayRestoreCardID: nil,
+            pendingCardID: nil,
+            lastFocusedCardID: lastCard
+        ), .card(lastCard))
+    }
+}
+
+/// Regression tests for collection/Home initial focus handoff across loading placeholders (#901).
+final class TVHomeInitialFocusResolutionTests: XCTestCase {
+    private let row0 = "folder_row_0"
+    private let row1 = "folder_row_1"
+
+    func testResolvedVanishedPlaceholderTargetReturnsNilWhileRowIsStillPlaceholder() {
+        let placeholderRows = [
+            TVHomeFocusRow(id: row0, keys: (0..<12).map { TVHomeCardIdentity.placeholderKey(rowID: row0, index: $0) }),
+            TVHomeFocusRow(id: row1, keys: (0..<12).map { TVHomeCardIdentity.placeholderKey(rowID: row1, index: $0) })
+        ]
+        let saved = TVHomeCardIdentity.placeholderKey(rowID: row0, index: 0)
+        XCTAssertNil(
+            TVHomeInitialFocusResolution.resolvedVanishedPlaceholderTarget(from: saved, rows: placeholderRows)
+        )
+    }
+
+    func testResolvedVanishedPlaceholderTargetAdvancesToLoadedCardRespectingScrollIndex() {
+        let loadedRow0Card0 = "\(row0)\u{1}title:5:movieA"
+        let loadedRow0Card1 = "\(row0)\u{1}title:5:movieB"
+        let rows = [
+            TVHomeFocusRow(id: row0, keys: [loadedRow0Card0, loadedRow0Card1]),
+            TVHomeFocusRow(id: row1, keys: (0..<12).map { TVHomeCardIdentity.placeholderKey(rowID: row1, index: $0) })
+        ]
+        let placeholder = TVHomeCardIdentity.placeholderKey(rowID: row0, index: 0)
+
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.resolvedVanishedPlaceholderTarget(from: placeholder, rows: rows),
+            loadedRow0Card0
+        )
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.resolvedVanishedPlaceholderTarget(
+                from: placeholder,
+                rows: rows,
+                preferredIndexForRow: { $0 == row0 ? 1 : 0 }
+            ),
+            loadedRow0Card1
+        )
+    }
+
+    func testDecideFocusChangeAcceptsRealCardReplacingVanishedPlaceholderInsteadOfLockingPending() {
+        let loadedRow0Card0 = "\(row0)\u{1}title:5:movieA"
+        let loadedRow1Card0 = "\(row1)\u{1}title:6:seriesA"
+        let rows = [
+            TVHomeFocusRow(id: row0, keys: [loadedRow0Card0]),
+            TVHomeFocusRow(id: row1, keys: (0..<12).map { TVHomeCardIdentity.placeholderKey(rowID: row1, index: $0) })
+        ]
+        let placeholder = TVHomeCardIdentity.placeholderKey(rowID: row0, index: 0)
+
+        // When prepareInitialFocusViewport captured the vanished placeholder as pending,
+        // native focus landing on Row 0's newly loaded first card must clear pending.
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: loadedRow0Card0,
+                pendingInitialFocusCardKey: placeholder,
+                didPrepareInitialFocusViewport: false,
+                lastFocusedCardID: placeholder,
+                rows: rows
+            ),
+            .accept(clearingPending: true)
+        )
+
+        // Even before prepareInitialFocusViewport runs, native focus advancing from the
+        // vanished placeholder to Row 0's real card must NOT defer onto the dead placeholder.
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: loadedRow0Card0,
+                pendingInitialFocusCardKey: nil,
+                didPrepareInitialFocusViewport: false,
+                lastFocusedCardID: placeholder,
+                rows: rows
+            ),
+            .accept(clearingPending: false)
+        )
+
+        // With pending cleared, pressing Down to Row 1 is accepted immediately.
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: loadedRow1Card0,
+                pendingInitialFocusCardKey: nil,
+                didPrepareInitialFocusViewport: true,
+                lastFocusedCardID: loadedRow0Card0,
+                rows: [
+                    TVHomeFocusRow(id: row0, keys: [loadedRow0Card0]),
+                    TVHomeFocusRow(id: row1, keys: [loadedRow1Card0])
+                ]
+            ),
+            .accept(clearingPending: false)
+        )
+    }
+
+    func testDecideFocusChangeStillDefersAndIgnoresRealPendingRestoreTargets() {
+        let row1Card = "\(row1)\u{1}title:6:seriesA"
+        let row0Card = "\(row0)\u{1}title:5:movieA"
+        let rows = [
+            TVHomeFocusRow(id: row0, keys: [row0Card]),
+            TVHomeFocusRow(id: row1, keys: [row1Card])
+        ]
+
+        // Real saved target on Row 1 before viewport prep is still deferred until Row 1 focuses.
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: row0Card,
+                pendingInitialFocusCardKey: nil,
+                didPrepareInitialFocusViewport: false,
+                lastFocusedCardID: row1Card,
+                rows: rows
+            ),
+            .deferPending(row1Card)
+        )
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: row0Card,
+                pendingInitialFocusCardKey: row1Card,
+                didPrepareInitialFocusViewport: false,
+                lastFocusedCardID: row1Card,
+                rows: rows
+            ),
+            .ignorePending
+        )
+        XCTAssertEqual(
+            TVHomeInitialFocusResolution.decideFocusChange(
+                newValue: row1Card,
+                pendingInitialFocusCardKey: row1Card,
+                didPrepareInitialFocusViewport: true,
+                lastFocusedCardID: row1Card,
+                rows: rows
+            ),
+            .accept(clearingPending: true)
+        )
+    }
+}

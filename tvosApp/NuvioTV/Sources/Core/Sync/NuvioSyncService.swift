@@ -177,6 +177,7 @@ final class NuvioSyncManager: ObservableObject {
     /// and custom names that tvOS doesn't render. `sync_push_addons` replaces
     /// the whole set, so a reorder must round-trip these untouched.
     private var lastPulledAddonRows: [RemoteAddon] = []
+    private var providerCredentialPushTask: Task<Void, Never>?
 
     // These are lifetime dependencies, not callbacks. Retaining them guarantees
     // that a delayed sync always sees the same live profile storage attached by
@@ -632,6 +633,80 @@ final class NuvioSyncManager: ObservableObject {
         schedulePull(force: true)
     }
 
+    /// Matches Android TV's `AddonManagementAccess.isReadOnly`: secondary profiles
+    /// inheriting the primary profile's add-ons cannot edit the add-on list.
+    static func isAddonsReadOnly(profile: Profile?, remoteProfileId: Int) -> Bool {
+        guard let profile else { return false }
+        return !profile.isAdmin && remoteProfileId != 1 && profile.usesPrimaryAddons
+    }
+
+    var isActiveProfileAddonsReadOnly: Bool {
+        guard let profileViewModel,
+              let activeProfile = profileViewModel.activeProfile ?? profileViewModel.profiles.first else {
+            return false
+        }
+        let remoteProfileId = ProfileSyncIndexStore.remoteId(
+            for: activeProfile,
+            in: profileViewModel.profiles
+        )
+        return Self.isAddonsReadOnly(profile: activeProfile, remoteProfileId: remoteProfileId)
+    }
+
+    /// Re-pulls the active profile's add-on list from the account and clears
+    /// manifest caches without wiping posters, metadata, or catalog layout.
+    @discardableResult
+    func refreshAddonsNow() async -> Bool {
+        guard NSClassFromString("XCTestCase") == nil else { return false }
+        guard AuthConfig.isConfigured,
+              let authManager,
+              authManager.isAuthenticated,
+              let profileViewModel,
+              let activeProfile = profileViewModel.activeProfile ?? profileViewModel.profiles.first,
+              let session = await authManager.validSessionForSync() else {
+            return false
+        }
+
+        let remoteProfileId = ProfileSyncIndexStore.remoteId(
+            for: activeProfile,
+            in: profileViewModel.profiles
+        )
+        let addonProfileId = (activeProfile.usesPrimaryAddons && remoteProfileId != 1)
+            ? 1
+            : remoteProfileId
+
+        do {
+            try ensureStillSyncing(profileId: activeProfile.id, accountId: session.userId)
+            let remoteAddons = try await client.pullAddons(
+                session: session,
+                remoteProfileId: addonProfileId
+            )
+            try ensureStillSyncing(profileId: activeProfile.id, accountId: session.userId)
+            let profileDefaults = ProfileSettings.store(for: activeProfile.id)
+            if !remoteAddons.isEmpty || CinemetaCatalogRepository.configuredStreamAddonPreferences(in: profileDefaults).isEmpty {
+                lastPulledAddonRows = remoteAddons
+            }
+            let (appliedCount, didChange) = try client.applyAddons(remoteAddons, localProfileId: activeProfile.id)
+            if let key = currentSyncKey() {
+                completedAddonPullKeys.insert(key)
+            }
+            await StremioManifestDataCache.shared.clear()
+            await StreamsRepository.clearManifestCache()
+            if didChange {
+                homeCatalogRevision &+= 1
+            }
+            Self.addonSyncDiagnostic = "remote \(remoteAddons.count), enabled \(appliedCount)"
+            NotificationCenter.default.post(name: Self.homeContentSyncedNotification, object: nil)
+            print("Nuvio manual add-on sync pulled \(appliedCount) enabled add-on(s).")
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            Self.addonSyncDiagnostic = "failed: \(error.localizedDescription)"
+            print("Nuvio manual add-on sync failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
     func activeProfileChanged(_ profile: Profile?) {
         let profileId = profile?.id
         guard profileId != observedActiveProfileId else { return }
@@ -1072,6 +1147,58 @@ final class NuvioSyncManager: ObservableObject {
             print("Nuvio watch progress push failed: \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// Reads a short-lived account snapshot for a Top Shelf resume. This does
+    /// not reconcile or mutate the local ledger; the caller selects the newest
+    /// matching item-local, ledger, or account checkpoint.
+    func pullTopShelfResumeWatchProgress(profileId: String) async -> [WatchProgressRecord]? {
+        guard canReadTopShelfResumeWatchProgress(profileId: profileId) else { return nil }
+
+        do {
+            return try await withThrowingTaskGroup(of: [WatchProgressRecord]?.self) { group in
+                group.addTask {
+                    try await self.fetchTopShelfResumeWatchProgress(profileId: profileId)
+                }
+                group.addTask {
+                    try await Task.sleep(nanoseconds: 2_000_000_000)
+                    return nil
+                }
+
+                let result = try await group.next() ?? nil
+                group.cancelAll()
+                return result
+            }
+        } catch {
+            return nil
+        }
+    }
+
+    private func fetchTopShelfResumeWatchProgress(profileId: String) async throws -> [WatchProgressRecord]? {
+        guard canReadTopShelfResumeWatchProgress(profileId: profileId),
+              let target = await currentSyncTarget(for: profileId) else { return nil }
+
+        try ensureStillSyncing(profileId: profileId, accountId: target.session.userId)
+        guard canReadTopShelfResumeWatchProgress(profileId: profileId) else { return nil }
+
+        let records = try await client.pullWatchProgress(
+            session: target.session,
+            remoteProfileId: target.remoteProfileId
+        )
+
+        try ensureStillSyncing(profileId: profileId, accountId: target.session.userId)
+        guard canReadTopShelfResumeWatchProgress(profileId: profileId) else { return nil }
+        return records
+    }
+
+    private func canReadTopShelfResumeWatchProgress(profileId: String) -> Bool {
+        guard WatchedStore.activeProfileId == profileId,
+              ProfileSettings.activeProfileID == profileId,
+              Self.watchStateSyncEnabled(for: profileId),
+              TraktSettingsStore.watchProgressSource(in: ProfileSettings.store(for: profileId)) == .nuvioSync else {
+            return false
+        }
+        return true
     }
 
     /// Retires specific progress rows on the account.
@@ -1558,7 +1685,10 @@ final class NuvioSyncManager: ObservableObject {
             do {
                 let remoteAddons = try await remoteAddonsRequest
                 try ensureStillSyncing(profileId: activeProfile.id)
-                lastPulledAddonRows = remoteAddons
+                let profileDefaults = ProfileSettings.store(for: activeProfile.id)
+                if !remoteAddons.isEmpty || CinemetaCatalogRepository.configuredStreamAddonPreferences(in: profileDefaults).isEmpty {
+                    lastPulledAddonRows = remoteAddons
+                }
                 let (appliedCount, didChange) = try client.applyAddons(remoteAddons, localProfileId: activeProfile.id)
                 if let key = currentSyncKey() {
                     completedAddonPullKeys.insert(key)
@@ -1566,7 +1696,6 @@ final class NuvioSyncManager: ObservableObject {
                 if didChange {
                     homeCatalogRevision &+= 1
                 }
-                let profileDefaults = ProfileSettings.store(for: activeProfile.id)
                 if AddonCatalogRemovalStore.hasPendingRemoval(in: profileDefaults) {
                     pushAddonPreferences(
                         CinemetaCatalogRepository.configuredStreamAddonPreferences(in: profileDefaults),
@@ -1994,8 +2123,9 @@ final class NuvioSyncManager: ObservableObject {
         return nil
     }
 
-    /// Applies the account's MDBList and TMDB keys (non-empty ones only).
-    /// A failure leaves the stored keys as they are.
+    /// Applies the account's provider credentials (MDBList, TMDB, debrid,
+    /// Trakt app, and Simkl app — non-empty values only).
+    /// A failure leaves the stored values as they are.
     private func pullProviderCredentials(session: AuthSession, remoteProfileId: Int, localProfileId: String) async {
         do {
             let rows = try await client.pullProviderCredentials(session: session, remoteProfileId: remoteProfileId)
@@ -2017,40 +2147,59 @@ final class NuvioSyncManager: ObservableObject {
     /// Sends a key saved on this Apple TV to the account, merged into the
     /// rows the account already has.
     func pushProviderCredential(_ provider: ProviderCredentialSync.Provider) {
+        pushProviderCredentials([provider])
+    }
+
+    /// Sends one or more provider credentials saved on this Apple TV in a
+    /// single serialized pull-merge-push so concurrent or multi-field saves
+    /// never overwrite each other.
+    func pushProviderCredentials(_ providers: [ProviderCredentialSync.Provider]) {
         guard NSClassFromString("XCTestCase") == nil else { return }
-        guard provider.isPushed else { return }
-        Task { @MainActor in
+        let pushable = providers.filter(\.isPushed)
+        guard !pushable.isEmpty else { return }
+        let previousTask = providerCredentialPushTask
+        let task = Task { @MainActor in
+            await previousTask?.value
             guard let authManager, let profileViewModel,
                   let key = currentSyncKey(), completedInitialPullKeys.contains(key),
                   let session = await authManager.validSessionForSync(),
                   let activeProfile = profileViewModel.activeProfile ?? profileViewModel.profiles.first else { return }
             let remoteProfileId = ProfileSyncIndexStore.remoteId(for: activeProfile, in: profileViewModel.profiles)
-            let value = ProviderCredentialStore.string(
-                forKey: provider.localKey,
-                in: ProfileSettings.store(for: activeProfile.id),
-                profileScope: activeProfile.id
-            )?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            // An empty field never clears the account's key: leaving the field
-            // without typing commits it too.
-            guard !value.isEmpty else { return }
+            let store = ProfileSettings.store(for: activeProfile.id)
+            var valuesToPush: [ProviderCredentialSync.Provider: String] = [:]
+            for provider in pushable {
+                let value = ProviderCredentialSync.localValue(
+                    for: provider,
+                    in: store,
+                    profileScope: activeProfile.id
+                )
+                // An empty field never clears the account's key: leaving the field
+                // without typing commits it too.
+                guard !value.isEmpty else { continue }
+                valuesToPush[provider] = value
+            }
+            guard !valuesToPush.isEmpty else { return }
             do {
                 try ensureStillSyncing(profileId: activeProfile.id, accountId: session.userId)
                 let rows = try await client.pullProviderCredentials(session: session, remoteProfileId: remoteProfileId)
-                guard ProviderCredentialSync.remoteKeys(in: rows)[provider] != value else { return }
+                let remoteKeys = ProviderCredentialSync.remoteKeys(in: rows)
+                let changed = valuesToPush.filter { remoteKeys[$0.key] != $0.value }
+                guard !changed.isEmpty else { return }
                 try ensureStillSyncing(profileId: activeProfile.id, accountId: session.userId)
                 try await client.pushProviderCredentials(
                     session: session,
                     remoteProfileId: remoteProfileId,
-                    rows: ProviderCredentialSync.pushRows(merging: provider, value: value, into: rows)
+                    rows: ProviderCredentialSync.pushRows(merging: changed, into: rows)
                 )
-                print("Nuvio sync pushed provider credential: \(provider.rawValue)")
+                let pushedNames = changed.keys.map(\.rawValue).sorted().joined(separator: ", ")
+                print("Nuvio sync pushed provider credentials: \(pushedNames)")
             } catch is CancellationError {
                 return
             } catch {
                 print("Nuvio provider credential push failed: \(error.localizedDescription)")
             }
         }
+        providerCredentialPushTask = task
     }
 
     private func pushLocalSnapshots(scopes: SyncPushScope = .all) async {
@@ -2973,6 +3122,7 @@ enum PlayerSettingsSyncMapper {
         ("player_show_subtitles", SettingsKey.playerShowSubtitles),
         ("player_show_audio", SettingsKey.playerShowAudio),
         ("player_show_speed", SettingsKey.playerShowSpeed),
+        ("player_show_engine_switch", SettingsKey.playerShowEngineSwitch),
         ("seek_preview_enabled", SettingsKey.seekPreviewEnabled),
         ("show_player_loading_status", SettingsKey.showLoadingStatus),
         ("player_show_loading_status", SettingsKey.showLoadingStatus)
@@ -3003,6 +3153,7 @@ enum PlayerSettingsSyncMapper {
         (SettingsKey.playerShowSubtitles, "player_show_subtitles"),
         (SettingsKey.playerShowAudio, "player_show_audio"),
         (SettingsKey.playerShowSpeed, "player_show_speed"),
+        (SettingsKey.playerShowEngineSwitch, "player_show_engine_switch"),
         (SettingsKey.seekPreviewEnabled, "seek_preview_enabled"),
         (SettingsKey.showLoadingStatus, "show_player_loading_status")
     ]
@@ -3424,14 +3575,26 @@ final class NuvioAPIClient {
         }
 
         let defaults = ProfileSettings.store(for: localProfileId)
-        let preferences = AddonCatalogRemovalStore.filterRemote(receivedPreferences, in: defaults)
         let currentPreferences = CinemetaCatalogRepository.configuredStreamAddonPreferences(in: defaults)
+        if receivedPreferences.isEmpty && !currentPreferences.isEmpty {
+            return (currentPreferences.filter(\.enabled).count, false)
+        }
+
+        let preferences = AddonCatalogRemovalStore.filterRemote(receivedPreferences, in: defaults)
         let didChange = currentPreferences != preferences
         if didChange {
             CinemetaCatalogRepository.setConfiguredStreamAddonPreferences(preferences, in: defaults,
                 profileID: localProfileId, isLocalEdit: false)
             Task {
                 await StremioManifestDataCache.shared.clear()
+            }
+        }
+        if didChange || preferences.allSatisfy(\.enabled) {
+            if defaults.object(forKey: SettingsKey.homeCatalogDisabledAddonIDs) != nil {
+                defaults.removeObject(forKey: SettingsKey.homeCatalogDisabledAddonIDs)
+            }
+            if defaults.object(forKey: SettingsKey.homeCatalogDisabledAddonNames) != nil {
+                defaults.removeObject(forKey: SettingsKey.homeCatalogDisabledAddonNames)
             }
         }
         return (preferences.filter(\.enabled).count, didChange)
@@ -4166,7 +4329,9 @@ final class NuvioAPIClient {
         return allItems.map { remote in
             LibraryStoreItem(
                 meta: remote.meta,
-                addedAt: Self.date(fromMilliseconds: remote.addedAt)
+                addedAt: Self.date(fromMilliseconds: remote.addedAt),
+                status: LibraryListStatus.fromWireValue(remote.status),
+                statusUpdatedAt: remote.statusUpdatedAt.map(Self.date(fromMilliseconds:))
             )
         }
     }
@@ -4193,6 +4358,10 @@ final class NuvioAPIClient {
             ]
             if let rating = item.meta.rating {
                 row["imdb_rating"] = rating
+            }
+            if let status = item.status {
+                row["status"] = status.rawValue
+                row["status_updated_at"] = Self.milliseconds(from: item.statusUpdatedAt ?? item.addedAt)
             }
             return row
         }
@@ -5245,8 +5414,7 @@ enum EpisodeMetadataEnrichment {
             return nil
         }
 
-        let apiKey = ProviderCredentialStore.string(forKey: SettingsKey.tmdbApiKey, in: ProfileSettings.current)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let apiKey = TmdbDetailsService.resolvedApiKey(in: ProfileSettings.current) ?? ""
         guard !apiKey.isEmpty else { return nil }
 
         let preferredLang = TmdbDetailsService.preferredLanguage
@@ -5539,6 +5707,8 @@ private struct RemoteLibraryItem: Decodable {
     let imdbRating: Double?
     let genres: [String]
     let addedAt: Int64
+    let status: String?
+    let statusUpdatedAt: Int64?
 
     var meta: NuvioMeta {
         let parsedYear = releaseInfo.flatMap { Int(String($0.prefix(4))) }
@@ -5577,6 +5747,8 @@ private struct RemoteLibraryItem: Decodable {
         case imdbRating
         case genres
         case addedAt
+        case status
+        case statusUpdatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -5591,6 +5763,8 @@ private struct RemoteLibraryItem: Decodable {
         imdbRating = try? container.decodeIfPresent(Double.self, forKey: .imdbRating)
         genres = (try? container.decode([String].self, forKey: .genres)) ?? []
         addedAt = (try? container.decode(Int64.self, forKey: .addedAt)) ?? 0
+        status = try? container.decodeIfPresent(String.self, forKey: .status)
+        statusUpdatedAt = try? container.decodeIfPresent(Int64.self, forKey: .statusUpdatedAt)
     }
 }
 

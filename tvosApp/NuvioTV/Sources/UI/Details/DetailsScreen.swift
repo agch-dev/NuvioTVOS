@@ -84,7 +84,6 @@ struct DetailsScreen: View {
     @State private var pendingEpisode: NuvioVideo?
     @State private var didHandleInitialStreamPicker = false
     @State private var expandedComment: TraktCommentReview?
-    @State private var showingMdbListRating = false
     /// Set while an episode card's context menu is up. tvOS hands the Menu press
     /// that dismisses the menu to this screen as well, and without this the
     /// screen would treat it as Back and return to Home.
@@ -380,9 +379,6 @@ struct DetailsScreen: View {
                     },
                     onWatchlistClick: { viewModel.toggleWatchlist() },
                     onWatchedClick: { viewModel.toggleWatched(libraryContext: libraryWatchedContext) },
-                    mdbListUserRating: viewModel.uiState.mdbListUserRating,
-                    showMdbListRating: false,
-                    onRateClick: { showingMdbListRating = true },
                     onShareClick: { shareContent(viewModel.uiState.meta!) },
                     onTrailerClick: { resumeFrom in openTrailer(for: viewModel.uiState.meta!, resumeFrom: resumeFrom) },
                     onOpenTitle: { contentId, contentType, relatedFocusID, relatedItems, relatedPeople, relatedCompanies, relatedSimklRatings, collection in
@@ -427,20 +423,6 @@ struct DetailsScreen: View {
             #endif
         }
         .animation(.easeInOut(duration: 0.18), value: isStreamPickerPresented)
-        .confirmationDialog(
-            viewModel.uiState.meta.map { "Rate \($0.name)" } ?? "Rate on MDBList",
-            isPresented: $showingMdbListRating,
-            titleVisibility: .visible
-        ) {
-            ForEach(Array(stride(from: 10, through: 1, by: -1)), id: \.self) { rating in
-                Button("\(rating)/10") {
-                    submitMdbListRating(rating)
-                }
-            }
-            Button(L10n.string("details_remove_rating", fallback: "Remove Rating"), role: .destructive) {
-                submitMdbListRating(nil)
-            }
-        }
         #if os(tvOS)
         // Present sources in an isolated full-screen focus hierarchy. Keeping
         // this overlay inside the details screen's vertical ScrollView ancestry
@@ -724,15 +706,6 @@ struct DetailsScreen: View {
         isPreparingInitialPlayback = false
         initialPlaybackPreparationError = nil
         onInitialPlaybackRequestConsumed?(requestID)
-    }
-
-    private func submitMdbListRating(_ rating: Int?) {
-        guard let meta = viewModel.uiState.meta else { return }
-        Task { @MainActor in
-            let succeeded = await MdbListRatingsService.setRating(meta, rating: rating)
-            guard succeeded, viewModel.uiState.meta?.id == meta.id else { return }
-            viewModel.setMdbListUserRating(rating)
-        }
     }
 
     private func presentInitialStreamPickerIfNeeded() {
@@ -1396,7 +1369,7 @@ struct DetailsScreen: View {
         let isSeries = meta.isSeries || NuvioMeta.isSeriesType(meta.type)
         let type = meta.type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let isPlayableMovieOrEpisode = isSeries ? episode != nil : (type == "movie" || type == "film")
-        let isLiveOrSports = isLiveOrSportsContent(meta: meta, url: url)
+        let isLiveOrSports = PlayerViewModel.isLiveStream(meta: meta, url: url)
         let headers = candidate.httpHeaders ?? [:]
         let backend = PlaybackBackendPolicy.resolveFromCurrentSettings(
             url: url,
@@ -1404,7 +1377,7 @@ struct DetailsScreen: View {
             streamDescription: candidate.description,
             filename: candidate.filename,
             isLiveStream: isLiveOrSports,
-            isSports: meta.isSports,
+            isSports: isLiveOrSports && meta.isSports,
             httpHeaders: headers
         ).backend
         let hybridDiskCacheEnabled = (ProfileSettings.current.object(forKey: SettingsKey.hybridDiskCacheEnabled) as? Bool) ?? false
@@ -1415,7 +1388,7 @@ struct DetailsScreen: View {
             smartStreamSelectionEnabled: smartStreamSelection,
             usesExternalPlayer: effectivePlayer(for: nil) != .builtIn,
             isPlayableMovieOrEpisode: isPlayableMovieOrEpisode,
-            isLiveOrSports: isLiveOrSports || meta.isSports
+            isLiveOrSports: isLiveOrSports
         )
         if eligible {
             playbackPrewarmer.warm(
@@ -1426,29 +1399,6 @@ struct DetailsScreen: View {
         } else {
             playbackPrewarmer.discardCurrent()
         }
-    }
-
-    private func isLiveOrSportsContent(meta: NuvioMeta, url: URL) -> Bool {
-        if meta.isSports || CinemetaCatalogRepository.isLiveContentType(meta.type) { return true }
-
-        let id = meta.id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if id.hasPrefix("iptv:") || id.hasPrefix("live:") || id.hasPrefix("channel:") || id.hasPrefix("stream:")
-            || id.hasPrefix("pp-live:") || id.contains("cdnlive") || id.contains("daddylive")
-            || id.contains("streamed.pk") || id.contains("nuvio_sport") {
-            return true
-        }
-
-        var name = meta.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        while let first = name.first, !first.isLetter && !first.isNumber && first != "[" && first != "(" {
-            name.removeFirst()
-            name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if name.hasPrefix("now:") || name.hasPrefix("live:") || name.hasPrefix("[live]") || name.hasPrefix("(live)") {
-            return true
-        }
-
-        let path = url.path.lowercased()
-        return path.contains("/live/") || path.contains("/iptv/") || path.contains("live.m3u8") || path.contains("cdnlive")
     }
 
     private func effectivePlayer(for selectedPlayer: ExternalPlayer?) -> ExternalPlayer {
@@ -1466,11 +1416,11 @@ struct DetailsScreen: View {
         let isSeries = meta.isSeries || NuvioMeta.isSeriesType(meta.type)
         let type = meta.type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let isPlayableMovieOrEpisode = isSeries ? episode != nil : (type == "movie" || type == "film")
-        let isLiveOrSports = isLiveOrSportsContent(meta: meta, url: target.url)
+        let isLiveOrSports = PlayerViewModel.isLiveStream(meta: meta, url: target.url)
         let backend = PlaybackBackendPolicy.resolveFromCurrentSettings(
             url: target.url,
             isLiveStream: isLiveOrSports,
-            isSports: meta.isSports,
+            isSports: isLiveOrSports && meta.isSports,
             httpHeaders: target.httpHeaders
         ).backend
         let hybridDiskCacheEnabled = (ProfileSettings.current.object(forKey: SettingsKey.hybridDiskCacheEnabled) as? Bool) ?? false
@@ -1481,7 +1431,7 @@ struct DetailsScreen: View {
             smartStreamSelectionEnabled: smartStreamSelection,
             usesExternalPlayer: effectivePlayer(for: nil) != .builtIn,
             isPlayableMovieOrEpisode: isPlayableMovieOrEpisode,
-            isLiveOrSports: isLiveOrSports || meta.isSports,
+            isLiveOrSports: isLiveOrSports,
             isSavedPlaybackTarget: true
         )
         if eligible {
@@ -1629,25 +1579,41 @@ struct DetailsScreen: View {
             let alternatePool = automated
                 ? automaticStreamCandidates(meta: meta, episode: activeRequestedEpisode)
                 : viewModel.uiState.streams
-            let candidates = [stream] + usenetAlternates(after: stream, in: alternatePool)
+            let autoFallbackEnabled = UsenetSettings.autoFallback()
+            let fallbackSession = UsenetFallbackSession(
+                selected: stream,
+                orderedStreams: alternatePool,
+                maxAttempts: autoFallbackEnabled ? UsenetFallbackSession.defaultMaxAttempts : 2,
+                isEnabled: { autoFallbackEnabled ? UsenetSettings.autoFallback() : true },
+                isUnplayable: { $0.unavailabilityReason != nil || UsenetAvailabilityChecker.shared.isIncomplete($0) }
+            )
             Task { @MainActor in
                 var lastError: Error = UsenetError.noPlayableFile
-                for (position, candidate) in candidates.enumerated() {
-                    guard let raw = candidate.directURL, let url = URL(string: raw),
-                          let spec = UsenetStreamSpec(url: url) else { continue }
+                var candidate: NuvioStream? = stream
+                var position = 0
+                while let activeCandidate = candidate {
+                    defer { position += 1 }
+                    guard let raw = activeCandidate.directURL, let url = URL(string: raw),
+                          let spec = UsenetStreamSpec(url: url) else {
+                        candidate = fallbackSession.next()
+                        continue
+                    }
+                    let attemptStart = ProcessInfo.processInfo.systemUptime
                     do {
                         // The pick itself is always tried; the alternates pass by another
                         // indexer's copy of an upload that failed already.
                         let localURL = try await UsenetEngineManager.shared.startStream(
                             spec, skippingFailedUploads: position > 0
                         )
+                        fallbackSession.recordPreparationDuration(start: attemptStart)
                         guard PlaybackStartupTiming.isActive(token: startupToken) else {
                             await UsenetEngineManager.shared.stopActiveStream(for: localURL)
                             return
                         }
+                        fallbackSession.markResolved(stream: activeCandidate, playbackURL: localURL.absoluteString)
                         isResolvingDebrid = false
                         isStreamPickerPresented = false
-                        if !candidate.isNotPlayable { armExternalPlayerTimeoutIfNeeded(player: player) }
+                        if !activeCandidate.isNotPlayable { armExternalPlayerTimeoutIfNeeded(player: player) }
                         if self.startupBenchmarkToken == startupToken {
                             self.startupBenchmarkToken = nil
                         }
@@ -1655,28 +1621,39 @@ struct DetailsScreen: View {
                         pendingStreamPickerResumePosition = nil
                         dispatchPlayback(
                             localURL.absoluteString,
-                            candidate.httpHeaders ?? [:],
+                            activeCandidate.httpHeaders ?? [:],
                             meta,
                             pendingEpisodeSubtitle,
-                            candidate.subtitles,
+                            activeCandidate.subtitles,
                             pendingEpisode,
                             orderedEpisodes(for: meta),
                             player,
                             nil,
-                            candidate.filename,
-                            candidate.videoSize,
-                            candidate.videoHash,
+                            activeCandidate.filename,
+                            activeCandidate.videoSize,
+                            activeCandidate.videoHash,
                             resumePos,
                             startupToken,
-                            candidate.id,
-                            candidate.isNotPlayable
+                            activeCandidate.id,
+                            activeCandidate.isNotPlayable
                         )
                         return
                     } catch {
+                        fallbackSession.recordPreparationDuration(start: attemptStart)
                         lastError = error
+                        let scope: UsenetFallbackSession.FailureScope = UsenetEngineManager.isReleaseProblem(error)
+                            ? .release
+                            : .engine
+                        fallbackSession.recordFailure(
+                            stream: activeCandidate,
+                            message: error.localizedDescription,
+                            scope: scope
+                        )
                         guard UsenetEngineManager.isReleaseProblem(error),
-                              PlaybackStartupTiming.isActive(token: startupToken) else { break }
-                        usenetLog.notice("usenet: trying the next source after: \(error.localizedDescription, privacy: .public)")
+                              PlaybackStartupTiming.isActive(token: startupToken),
+                              let nextCandidate = fallbackSession.next() else { break }
+                        usenetLog.notice("usenet: trying the next source (attempt \(fallbackSession.attempts)) after: \(error.localizedDescription, privacy: .public)")
+                        candidate = nextCandidate
                     }
                 }
                 isResolvingDebrid = false
@@ -2045,7 +2022,7 @@ actor YouTubeTrailerResolver {
     private let sourceModeProvider: () -> TrailerSourceMode
     private let preferredLanguageProvider: () -> String
     private let configurationIdentityProvider: () -> String
-    private let trailerYouTubeIdProvider: ((NuvioMeta) async -> String?)?
+    private let trailerYouTubeIdProvider: ((NuvioMeta, String) async -> String?)?
     private let refreshedTrailerIdsProvider: ((NuvioMeta) async -> [String]?)?
     private let trailerioProvider: ((String, Bool) async -> TrailerPlaybackSource?)?
     private let imdbTrailerProvider: ((String) async -> TrailerPlaybackSource?)?
@@ -2056,7 +2033,7 @@ actor YouTubeTrailerResolver {
         sourceModeProvider: @escaping () -> TrailerSourceMode = { TrailerSettings.sourceMode() },
         preferredLanguageProvider: @escaping () -> String = { TrailerSettings.resolvedLanguage() },
         configurationIdentityProvider: @escaping () -> String = { TmdbDetailsService.trailerResolutionConfigurationIdentity },
-        trailerYouTubeIdProvider: ((NuvioMeta) async -> String?)? = nil,
+        trailerYouTubeIdProvider: ((NuvioMeta, String) async -> String?)? = nil,
         refreshedTrailerIdsProvider: ((NuvioMeta) async -> [String]?)? = nil,
         trailerioProvider: ((String, Bool) async -> TrailerPlaybackSource?)? = nil,
         imdbTrailerProvider: ((String) async -> TrailerPlaybackSource?)? = nil,
@@ -2532,10 +2509,14 @@ actor YouTubeTrailerResolver {
         }
     }
 
-    private func preferredTrailerYouTubeIdInCurrentContext(for meta: NuvioMeta) async -> String? {
+    /// `language` overrides the trailer language setting, for the English fallback.
+    private func preferredTrailerYouTubeIdInCurrentContext(
+        for meta: NuvioMeta,
+        language languageOverride: String? = nil
+    ) async -> String? {
         guard meta.supportsTrailerLookup else { return nil }
         let mediaType = meta.isSeries ? "tv" : "movie"
-        let language = TmdbMetadataLanguage.normalized(preferredLanguageProvider())
+        let language = TmdbMetadataLanguage.normalized(languageOverride ?? preferredLanguageProvider())
         let cacheKey = [
             meta.id,
             String(meta.tmdbId ?? 0),
@@ -2559,7 +2540,7 @@ actor YouTubeTrailerResolver {
         // fallback, so prefer it to untagged catalog trailer IDs.
         let tmdbTrailerId: String?
         if let trailerYouTubeIdProvider {
-            tmdbTrailerId = await trailerYouTubeIdProvider(meta)
+            tmdbTrailerId = await trailerYouTubeIdProvider(meta, language)
         } else {
             tmdbTrailerId = await TmdbDetailsService.fetchTrailerYouTubeId(for: meta, language: language)
         }
@@ -2639,7 +2620,9 @@ actor YouTubeTrailerResolver {
             }
             if let ytId = await preferredTrailerYouTubeIdInCurrentContext(for: meta),
                let source = await youtubeSource(ytId, meta: meta, preview: preview) {
-                return source
+                guard source.isBelowHD, !isEnglishTrailerLanguage else { return source }
+                return await englishHDTrailer(for: meta, besides: ytId, preview: preview, includeDirect: false)
+                    ?? source
             }
             return nil
 
@@ -2654,8 +2637,7 @@ actor YouTubeTrailerResolver {
                 return await resolveAniListTrailer(meta, preview: preview)
             }
 
-            let isEnglish = TmdbMetadataLanguage.normalized(preferredLanguageProvider())
-                .split(separator: "-").first?.lowercased() == "en"
+            let isEnglish = isEnglishTrailerLanguage
 
             // 1. Try Trailerio if English (direct 1080p CDN streams from Apple TV, Rotten Tomatoes, Plex)
             if isEnglish, let source = await resolveTrailerio(for: meta) {
@@ -2670,7 +2652,9 @@ actor YouTubeTrailerResolver {
             // 3. Fall back to TMDB / YouTube (allows localized trailers for non-English fullscreen playback)
             if let ytId = await preferredTrailerYouTubeIdInCurrentContext(for: meta),
                let source = await youtubeSource(ytId, meta: meta, preview: preview) {
-                return source
+                guard source.isBelowHD, !isEnglish else { return source }
+                return await englishHDTrailer(for: meta, besides: ytId, preview: preview, includeDirect: true)
+                    ?? source
             }
 
             // 4. Fallback for non-English if YouTube failed: try IMDb high-res, then Trailerio
@@ -2682,6 +2666,34 @@ actor YouTubeTrailerResolver {
             // Trailerio as a fallback for both language paths in that case.
             return isEnglish ? nil : await resolveTrailerio(for: meta)
         }
+    }
+
+    private var isEnglishTrailerLanguage: Bool {
+        TmdbMetadataLanguage.normalized(preferredLanguageProvider())
+            .split(separator: "-").first?.lowercased() == "en"
+    }
+
+    /// The English trailer in HD, in place of a localized YouTube trailer that tops out below
+    /// 720p (often a dub uploaded in SD): Trailerio's and IMDb's when `includeDirect`, then the
+    /// English YouTube trailer (unless it is the same video, `localizedId`) if it reaches 720p.
+    /// Nil when none does, so the caller keeps the localized trailer.
+    private func englishHDTrailer(
+        for meta: NuvioMeta,
+        besides localizedId: String,
+        preview: Bool,
+        includeDirect: Bool
+    ) async -> TrailerPlaybackSource? {
+        if includeDirect {
+            if let source = await resolveTrailerio(for: meta) { return source }
+            guard !Task.isCancelled else { return nil }
+            if let source = await resolveImdbTrailer(for: meta) { return source }
+        }
+        guard !Task.isCancelled,
+              let ytId = await preferredTrailerYouTubeIdInCurrentContext(for: meta, language: "en-US"),
+              ytId != localizedId,
+              let source = await youtubeSource(ytId, meta: meta, preview: preview),
+              !source.isBelowHD else { return nil }
+        return source
     }
 
     private func youtubeSource(_ ytId: String, meta: NuvioMeta, preview: Bool) async -> TrailerPlaybackSource? {
@@ -2795,12 +2807,38 @@ actor YouTubeTrailerResolver {
         "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"
     private static let fallbackApiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
     private static let configTTL: TimeInterval = 3 * 60 * 60
+    /// How long a config without a visitor ID is kept before the next attempt asks for one again.
+    private static let configWithoutVisitorTTL: TimeInterval = 10 * 60
     private static let resolverBaseKey = "nuvio.tv.settings.playback.trailerResolverBaseURL"
     private static let embeddedPlayerOrigin = "https://nuvioapp.space/"
     private static let probeTimeout: TimeInterval = 3
     private static let attemptBudget: TimeInterval = 12
 
+    /// YouTube's visionOS client gets an HLS manifest (H.264 and VP9 up to 1080p, audio
+    /// muxed in) that AVPlayer plays in full. It needs a visitor ID, or YouTube answers
+    /// LOGIN_REQUIRED. The mobile clients below only get DASH formats now, whose URLs
+    /// answer 403 past the first few megabytes without a PO token.
+    private static let visionOSClient = Client(
+        key: "visionos",
+        id: "101",
+        version: "1.02",
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 " +
+            "(KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        context: [
+            "clientName": "VISIONOS",
+            "clientVersion": "1.02",
+            "deviceMake": "Apple",
+            "deviceModel": "RealityDevice17,1",
+            "osName": "visionOS",
+            "osVersion": "26.5.23O471",
+            "hl": "en",
+            "gl": "US"
+        ],
+        priority: 0
+    )
+
     private static let clients: [Client] = [
+        visionOSClient,
         Client(
             key: "ios",
             id: "5",
@@ -2816,7 +2854,7 @@ actor YouTubeTrailerResolver {
                 "hl": "en",
                 "gl": "US"
             ],
-            priority: 0
+            priority: 1
         ),
         Client(
             key: "android",
@@ -2833,7 +2871,7 @@ actor YouTubeTrailerResolver {
                 "hl": "en",
                 "gl": "US"
             ],
-            priority: 1
+            priority: 2
         ),
         Client(
             key: "android_vr",
@@ -2852,7 +2890,7 @@ actor YouTubeTrailerResolver {
                 "hl": "en",
                 "gl": "US"
             ],
-            priority: 2
+            priority: 3
         )
     ]
 
@@ -2986,23 +3024,49 @@ actor YouTubeTrailerResolver {
         var progressive: [StreamCandidate] = []
         var adaptiveVideo: [StreamCandidate] = []
         var adaptiveAudio: [StreamCandidate] = []
+        var captions: [NuvioSubtitle] = []
+        var autoGeneratedCaptions: [NuvioSubtitle] = []
+        var visitorData = config.visitorData
 
         for client in Self.clients {
             guard canContinueAttempt else { return nil }
-            guard let playerResponse = try? await fetchPlayerResponse(
+            guard var playerResponse = try? await fetchPlayerResponse(
                 apiKey: config.apiKey,
                 videoId: videoId,
                 client: client,
-                visitorData: config.visitorData
+                visitorData: visitorData
             ) else {
                 guard canContinueAttempt else { return nil }
                 continue
             }
             guard canContinueAttempt else { return nil }
 
+            // Without a visitor ID YouTube refuses the visionOS client, but its answer carries
+            // one: keep it for this attempt and the next ones, and ask this client again.
+            if visitorData == nil, let issued = Self.visitorData(in: playerResponse) {
+                visitorData = issued
+                cachedConfig = WatchConfig(apiKey: config.apiKey, visitorData: issued, fetchedAt: Date())
+                if stringValue(mapValue(playerResponse, key: "playabilityStatus"), key: "status") != "OK",
+                   let retried = try? await fetchPlayerResponse(
+                       apiKey: config.apiKey,
+                       videoId: videoId,
+                       client: client,
+                       visitorData: issued
+                   ) {
+                    playerResponse = retried
+                }
+                guard canContinueAttempt else { return nil }
+            }
+
             if let status = stringValue(mapValue(playerResponse, key: "playabilityStatus"), key: "status"),
                status != "OK" {
                 continue
+            }
+
+            // Every client lists the same tracks; the first one that has them is kept.
+            if captions.isEmpty {
+                captions = Self.youtubeCaptions(in: playerResponse)
+                autoGeneratedCaptions = Self.youtubeCaptions(in: playerResponse, autoGeneratedOnly: true)
             }
 
             guard let streamingData = mapValue(playerResponse, key: "streamingData") else { continue }
@@ -3081,6 +3145,9 @@ actor YouTubeTrailerResolver {
                     )
                 }
             }
+
+            // An HD HLS manifest is what step 1 below plays, so the other clients aren't asked.
+            if hlsCandidates.contains(where: { $0.height >= 720 }) { break }
         }
 
         let sortedHLS = hlsCandidates.sorted(by: sortHlsCandidates)
@@ -3104,9 +3171,12 @@ actor YouTubeTrailerResolver {
             videoUrl: String,
             audioUrl: String? = nil,
             clientKey: String,
+            height: Int,
             label: String,
-            diag: String
+            diag: String,
+            isHLS: Bool = false
         ) -> TrailerPlaybackSource {
+            // The stream of an HLS source already lists YouTube's author-written tracks.
             TrailerPlaybackSource(
                 videoUrl: videoUrl,
                 audioUrl: audioUrl,
@@ -3115,7 +3185,9 @@ actor YouTubeTrailerResolver {
                 diagnostics: diag,
                 providerKind: .youtube,
                 providerName: "\(label) [\(clientKey)]",
-                youtubeVideoId: videoId
+                youtubeVideoId: videoId,
+                captions: isHLS ? autoGeneratedCaptions : captions,
+                videoHeight: height
             )
         }
 
@@ -3127,8 +3199,10 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: bestHls.manifestUrl,
                 clientKey: bestHls.clientKey,
+                height: bestHls.height,
                 label: label,
-                diag: diag
+                diag: diag,
+                isHLS: true
             )
         }
 
@@ -3142,6 +3216,7 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: bestProg.url,
                 clientKey: bestProg.clientKey,
+                height: bestProg.height,
                 label: label,
                 diag: diag
             )
@@ -3160,6 +3235,7 @@ actor YouTubeTrailerResolver {
                 videoUrl: pair.video.url,
                 audioUrl: pair.audio.url,
                 clientKey: pair.video.clientKey,
+                height: pair.video.height,
                 label: label,
                 diag: diag
             )
@@ -3178,6 +3254,7 @@ actor YouTubeTrailerResolver {
                 videoUrl: pair.video.url,
                 audioUrl: pair.audio.url,
                 clientKey: pair.video.clientKey,
+                height: pair.video.height,
                 label: label,
                 diag: diag
             )
@@ -3190,8 +3267,10 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: bestHls.manifestUrl,
                 clientKey: bestHls.clientKey,
+                height: bestHls.height,
                 label: label,
-                diag: diag
+                diag: diag,
+                isHLS: true
             )
         }
 
@@ -3206,6 +3285,7 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: bestAdaptive.url,
                 clientKey: bestAdaptive.clientKey,
+                height: bestAdaptive.height,
                 label: label,
                 diag: diag
             )
@@ -3221,6 +3301,7 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: progressiveMatch.url,
                 clientKey: progressiveMatch.clientKey,
+                height: progressiveMatch.height,
                 label: label,
                 diag: diag
             )
@@ -3239,6 +3320,7 @@ actor YouTubeTrailerResolver {
                 videoUrl: pair.video.url,
                 audioUrl: pair.audio.url,
                 clientKey: pair.video.clientKey,
+                height: pair.video.height,
                 label: label,
                 diag: diag
             )
@@ -3254,6 +3336,7 @@ actor YouTubeTrailerResolver {
             return makeYouTubeSource(
                 videoUrl: bestAdaptive.url,
                 clientKey: bestAdaptive.clientKey,
+                height: bestAdaptive.height,
                 label: label,
                 diag: diag
             )
@@ -3265,19 +3348,95 @@ actor YouTubeTrailerResolver {
     private func watchConfig(forceRefresh: Bool) async throws -> WatchConfig {
         if !forceRefresh,
            let cachedConfig,
-           Date().timeIntervalSince(cachedConfig.fetchedAt) < Self.configTTL {
+           Date().timeIntervalSince(cachedConfig.fetchedAt)
+            < (cachedConfig.visitorData == nil ? Self.configWithoutVisitorTTL : Self.configTTL) {
             return cachedConfig
         }
 
         // Return the reliable fallback Innertube API key directly.
-        // Web scraping youtube.com/watch triggers 302 captcha/bot challenges that fail or stall on tvOS.
+        // Web scraping youtube.com/watch triggers 302 captcha/bot challenges that fail or stall on tvOS,
+        // so the visitor ID comes from Innertube's own visitor_id endpoint instead.
         let config = WatchConfig(
             apiKey: Self.fallbackApiKey,
-            visitorData: nil,
+            visitorData: await fetchVisitorData(apiKey: Self.fallbackApiKey),
             fetchedAt: Date()
         )
         cachedConfig = config
         return config
+    }
+
+    /// A visitor ID for the player requests, from `/youtubei/v1/visitor_id`. Nil when YouTube
+    /// doesn't give one; the player response then still carries one (see `resolveInnertubeAttempt`).
+    private func fetchVisitorData(apiKey: String) async -> String? {
+        let encodedKey = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? apiKey
+        guard let url = URL(string: "https://www.youtube.com/youtubei/v1/visitor_id?key=\(encodedKey)"),
+              let timeout = requestTimeout(cap: 4) else { return nil }
+        let client = Self.visionOSClient
+        var request = URLRequest(url: url)
+        request.timeoutInterval = timeout
+        request.httpMethod = "POST"
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["context": ["client": client.context]])
+        addDefaultHeaders(to: &request)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
+        request.setValue(client.id, forHTTPHeaderField: "X-YouTube-Client-Name")
+        request.setValue(client.version, forHTTPHeaderField: "X-YouTube-Client-Version")
+        request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse, 200..<300 ~= http.statusCode,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return Self.visitorData(in: json)
+    }
+
+    /// The visitor ID an Innertube response carries in `responseContext.visitorData`.
+    static func visitorData(in response: [String: Any]) -> String? {
+        guard let visitorData = (response["responseContext"] as? [String: Any])?["visitorData"] as? String else {
+            return nil
+        }
+        let trimmed = visitorData.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The caption tracks a player response lists, as subtitles the player loads on demand:
+    /// WebVTT from YouTube's timedtext URL, with speech-recognition tracks marked as
+    /// auto-generated. YouTube's translated captions (`tlang`) are left out: it answers them
+    /// with HTTP 429 unless the request comes from a signed-in session.
+    /// `autoGeneratedOnly` keeps just the speech-recognition tracks, for an HLS source:
+    /// YouTube's HLS manifest carries the author-written tracks itself.
+    static func youtubeCaptions(
+        in playerResponse: [String: Any],
+        autoGeneratedOnly: Bool = false
+    ) -> [NuvioSubtitle] {
+        let renderer = (playerResponse["captions"] as? [String: Any])?["playerCaptionsTracklistRenderer"] as? [String: Any]
+        let tracks = renderer?["captionTracks"] as? [[String: Any]] ?? []
+        var seen = Set<String>()
+        return tracks.compactMap { track in
+            let isAutoGenerated = (track["kind"] as? String) == "asr"
+            guard isAutoGenerated || !autoGeneratedOnly,
+                  let baseUrl = track["baseUrl"] as? String,
+                  var components = URLComponents(string: baseUrl),
+                  let host = components.host?.lowercased(),
+                  host == "youtube.com" || host.hasSuffix(".youtube.com"),
+                  let language = (track["languageCode"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !language.isEmpty else { return nil }
+            components.scheme = "https"
+            var items = (components.percentEncodedQueryItems ?? [])
+                .filter { $0.name != "fmt" && $0.name != "tlang" }
+            items.append(URLQueryItem(name: "fmt", value: "vtt"))
+            components.percentEncodedQueryItems = items
+            guard let url = components.url?.absoluteString, seen.insert(url).inserted else { return nil }
+            return NuvioSubtitle(
+                url: url,
+                language: language,
+                label: isAutoGenerated
+                    ? L10n.string("player_youtube_subs_auto_generated", fallback: "Auto-generated")
+                    : nil,
+                source: "YouTube"
+            )
+        }
     }
 
     private func fetchPlayerResponse(
@@ -3570,10 +3729,15 @@ actor YouTubeTrailerResolver {
         request.httpMethod = "GET"
         guard let timeout = requestTimeout(cap: Self.probeTimeout) else { return false }
         request.timeoutInterval = timeout
-        request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
+        // Ask for the whole file from the start, the way AVPlayer does. Without a PO token
+        // googlevideo still serves a small range at the start (bytes=0-1023 answers 206)
+        // but refuses an open one with 403, so a bounded probe passed streams AVPlayer
+        // then failed on, and the resolver never fell back to another trailer source.
+        request.setValue("bytes=0-", forHTTPHeaderField: "Range")
         addStreamHeaders(to: &request, client: client, includeReferer: includeReferer)
         do {
             let (bytes, response) = try await probeSession.bytes(for: request)
+            defer { bytes.task.cancel() }
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 206,
                   let contentRange = http.value(forHTTPHeaderField: "Content-Range"),
@@ -3581,8 +3745,8 @@ actor YouTubeTrailerResolver {
                 probeResults[streamUrl] = false
                 return false
             }
-            // Touch only the first bounded response chunk. `bytes(for:)`
-            // avoids buffering a server that ignores the requested range.
+            // Touch only the first response chunk, then cancel the download.
+            // `bytes(for:)` avoids buffering the rest of the file.
             var iterator = bytes.makeAsyncIterator()
             guard (try await iterator.next()) != nil, canContinueAttempt else {
                 probeResults[streamUrl] = false
@@ -3971,10 +4135,14 @@ enum SmartPlaybackSelector {
     static func matchingSubtitles(in stream: NuvioStream, languages: [String]) -> [NuvioSubtitle] {
         var seen: Set<String> = []
         return languages.flatMap { language in
-            stream.subtitles.filter { subtitle in
-                SubtitleLanguagePreferences.matches(subtitle.language, target: language) ||
-                SubtitleLanguagePreferences.matches(subtitle.label, target: language)
+            stream.subtitles.enumerated().compactMap { offset, subtitle -> (offset: Int, rank: Int, subtitle: NuvioSubtitle)? in
+                guard let rank = SubtitleLanguagePreferences.trackMatchRank([subtitle.language, subtitle.label], target: language) else {
+                    return nil
+                }
+                return (offset, rank, subtitle)
             }
+            .sorted { ($0.rank, $0.offset) < ($1.rank, $1.offset) }
+            .map(\.subtitle)
         }
         .filter { subtitle in
             seen.insert(subtitle.url).inserted
@@ -4179,6 +4347,65 @@ enum StreamSortOption: String, CaseIterable, Identifiable, Sendable {
 /// state so focus movement cannot re-filter/sort, and unit tests can assert
 /// caching/identity behavior without mounting SwiftUI.
 enum StreamPickerListBuilder {
+    /// What changed relative to the viewer's currently focused stream row during a list rebuild.
+    enum AnchorChange: Equatable {
+        /// No anchor row is focused, or the anchor row was removed.
+        case applyImmediately
+        /// All rows before and at the anchor row are unchanged; changes are strictly below.
+        case changedBelowAnchorOnly
+        /// Rows before (or at) the anchor row were inserted, removed, or reordered.
+        case changedAboveAnchor(newRowsAboveCount: Int)
+    }
+
+    /// Compares the currently displayed row focus IDs with a proposed list around `anchorID`.
+    /// Used to keep the focused stream card still when late add-on results arrive or reorder above it.
+    static func anchorChange(
+        from currentRowIDs: [String],
+        to proposedRowIDs: [String],
+        anchorID: String?
+    ) -> AnchorChange {
+        guard let anchorID,
+              let oldIndex = currentRowIDs.firstIndex(of: anchorID),
+              let newIndex = proposedRowIDs.firstIndex(of: anchorID) else {
+            return .applyImmediately
+        }
+        if oldIndex == newIndex && currentRowIDs[..<oldIndex] == proposedRowIDs[..<newIndex] {
+            return .changedBelowAnchorOnly
+        }
+        let previousAbove = Set(currentRowIDs[..<oldIndex])
+        let newAboveCount = proposedRowIDs[..<newIndex].reduce(0) { count, id in
+            previousAbove.contains(id) ? count : count + 1
+        }
+        return .changedAboveAnchor(newRowsAboveCount: newAboveCount)
+    }
+
+    /// True when two cache keys differ only by background arrivals (a new add-on revision or
+    /// Usenet availability order), not by a user-selected filter, sort, or setting change.
+    static func isBackgroundListUpdate(
+        from previous: StreamPickerListCacheKey?,
+        to next: StreamPickerListCacheKey
+    ) -> Bool {
+        guard let previous else { return false }
+        return previous.selectedAddonId == next.selectedAddonId
+            && previous.sortOption == next.sortOption
+            && previous.includeDebrid == next.includeDebrid
+            && previous.cachedOnly == next.cachedOnly
+            && previous.preserveAddonStreams == next.preserveAddonStreams
+            && previous.episodeTarget == next.episodeTarget
+            && previous.preferAV1Sources == next.preferAV1Sources
+            && previous.usenetPlayedFirst == next.usenetPlayedFirst
+            && (previous.revision != next.revision || previous.usenetOrder != next.usenetOrder)
+    }
+
+    /// Short window after the stream list moves under the viewer during which Select is ignored,
+    /// so a click already in flight cannot launch a different stream.
+    static let listMovedClickGuardDuration: TimeInterval = 0.6
+
+    static func shouldIgnoreSelection(now: TimeInterval, guardedUntil: TimeInterval?) -> Bool {
+        guard let guardedUntil else { return false }
+        return now < guardedUntil
+    }
+
     /// The row that takes the focus when the focused row [focused], at [oldIndex] before the
     /// list was rebuilt, went further down because it's incomplete: the one now at its old
     /// place. Nil when the focus stays on [focused].
@@ -4216,6 +4443,15 @@ enum StreamPickerListBuilder {
             return groups.flatMap(\.streams)
         }
         return streams
+    }
+
+    /// A filter pill's title with how many streams it holds, e.g. "Torrentio (393)", so a
+    /// self-hosted add-on that returned nothing stands out (#948). An add-on still loading
+    /// keeps its ellipsis and no count, since its number isn't final yet. With the counts
+    /// off in Settings › Stream List (`showsCount`), the title is the name alone, as before.
+    static func filterTitle(_ name: String, count: Int, isLoading: Bool = false, showsCount: Bool = true) -> String {
+        if isLoading { return "\(name)…" }
+        return showsCount ? "\(name) (\(count))" : name
     }
 
     /// Default page batch size for lazy-loading stream lists.
@@ -4364,6 +4600,41 @@ enum StreamPickerListBuilder {
             includeUnknownCacheStatus: includeUnknownCacheStatus,
             filterPromotional: selectionMode == .automatic
         )
+    }
+
+    /// True when `cachedOnly` is active and hid every playable stream that
+    /// would otherwise be shown for the current add-on filter.
+    static func cachedOnlyFilteredOutAllStreams(
+        streams: [NuvioStream],
+        groups: [AddonStreamGroup],
+        selectedAddonId: String?,
+        includeDebrid: Bool,
+        cachedOnly: Bool,
+        preserveAddonStreams: Bool,
+        includeUnknownCacheStatus: Bool = true,
+        displayedCount: Int
+    ) -> Bool {
+        guard cachedOnly, displayedCount == 0 else { return false }
+        let unfiltered = playableStreams(
+            streams: streams,
+            groups: groups,
+            selectedAddonId: selectedAddonId,
+            includeDebrid: includeDebrid,
+            cachedOnly: false,
+            preserveAddonStreams: preserveAddonStreams,
+            includeUnknownCacheStatus: includeUnknownCacheStatus,
+            selectionMode: .manual
+        )
+        return !unfiltered.isEmpty
+    }
+
+    static func showsCachedOnlyFilter(
+        debridEnabled: Bool,
+        cachedOnlyPreference: Bool,
+        contentType: String
+    ) -> Bool {
+        SmartPlaybackSelector.effectiveCachedOnly(true, contentType: contentType)
+            && (debridEnabled || cachedOnlyPreference)
     }
 
     /// Filter + sort result shown in the picker list.
@@ -5010,9 +5281,6 @@ struct TvDetailsContent: View {
     var onEpisodeMenuPresented: ((Bool) -> Void)? = nil
     let onWatchlistClick: () -> Void
     let onWatchedClick: () -> Void
-    var mdbListUserRating: Int? = nil
-    var showMdbListRating: Bool = false
-    var onRateClick: (() -> Void)? = nil
     let onShareClick: () -> Void
     let onTrailerClick: (Double?) -> Void
     var onOpenTitle: ((String, String, DetailsFocusTarget?, [RelatedTitle]?, [TmdbPersonMetadata], [MetaCompany], SimklTitleRatings?, TmdbMovieCollection?) -> Void)? = nil
@@ -5061,6 +5329,11 @@ struct TvDetailsContent: View {
     @State private var kitsuEntry: KitsuAccount.Entry?
     @State private var showingKitsuMenu = false
     @State private var showingKitsuScore = false
+    @State private var ratingTrackers: [RatingTracker] = []
+    @State private var trackerRatings: [RatingTracker: Int] = [:]
+    @State private var showingRatingTrackerDialog = false
+    @State private var showingRatingValueDialog = false
+    @State private var activeRatingTracker: RatingTracker?
 
     /// The Kitsu button's menus, joined to the MAL button's (one modifier in the body's chain).
     private func kitsuMenus(_ meta: NuvioMeta) -> TvDetailsKitsuMenus {
@@ -5072,6 +5345,22 @@ struct TvDetailsContent: View {
             entry: $kitsuEntry,
             showingMenu: $showingKitsuMenu,
             showingScore: $showingKitsuScore
+        )
+    }
+
+    private func ratingMenus(_ meta: NuvioMeta) -> TvDetailsRatingMenus {
+        TvDetailsRatingMenus(
+            meta: meta,
+            aniListTarget: aniListTarget,
+            malID: malID,
+            malStatus: malStatus,
+            kitsuID: kitsuID,
+            kitsuEntry: kitsuEntry,
+            availableTrackers: $ratingTrackers,
+            trackerRatings: $trackerRatings,
+            showingTrackerDialog: $showingRatingTrackerDialog,
+            showingValueDialog: $showingRatingValueDialog,
+            activeTracker: $activeRatingTracker
         )
     }
     @State private var consumedInitialPlayRequestID: UInt?
@@ -5090,6 +5379,7 @@ struct TvDetailsContent: View {
     /// this content gets disabled. Same approach Home uses for the card you
     /// left when entering Details — see `restoreEpisodeFocus`.
     @State private var restoreEpisodeKey: String?
+    @State private var pendingDirectEpisodeScroll = false
     @State private var restoreGeneration = 0
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.scenePhase) private var scenePhase
@@ -5160,6 +5450,7 @@ struct TvDetailsContent: View {
     @State private var isTrailerParkedForScroll = false
     @State private var isTrailerPlaying = false
     @State private var isTrailerRenderReady = false
+    @State private var trailerCaptions: [NuvioSubtitle] = []
     @State private var isFullscreenTrailerPresented = false
     @State private var didStopTrailerManually = false
     @State private var trailerTask: Task<Void, Never>? = nil
@@ -5328,6 +5619,7 @@ struct TvDetailsContent: View {
         trailerPlayerHolder.diagnosticObserver = TrailerAVPlayerDiagnosticObserver(item: item, token: token)
         trailerPlayerHolder.activeSource = playbackSource
         trailerPlayerHolder.latestPlaybackSource = playbackSource
+        trailerCaptions = playbackSource.captions
         trailerPlayerHolder.latestPlaybackSeconds = 0
         player.replaceCurrentItem(with: item)
         trailerPlayerHolder.trackPlaybackTime(on: player)
@@ -5579,10 +5871,18 @@ struct TvDetailsContent: View {
                 cancelFocusRestoration()
                 onWatchedClick()
             },
-            onRateClick: onRateClick != nil ? {
+            rateTitle: TrackerRatingsService.buttonTitle(for: ratingTrackers, ratings: trackerRatings),
+            rateAccessibilityLabel: TrackerRatingsService.buttonAccessibilityLabel(for: ratingTrackers, ratings: trackerRatings),
+            hasUserRating: ratingTrackers.contains(where: { trackerRatings[$0] != nil }),
+            onRateClick: !ratingTrackers.isEmpty ? {
                 cancelFocusRestoration()
                 stopBackgroundTrailer(manual: false)
-                onRateClick?()
+                if ratingTrackers.count == 1, let onlyTracker = ratingTrackers.first {
+                    activeRatingTracker = onlyTracker
+                    showingRatingValueDialog = true
+                } else {
+                    showingRatingTrackerDialog = true
+                }
             } : nil,
             aniListTitle: aniListButtonTitle,
             onAniListClick: (AniListSettings.showsDetailsButton && aniListTarget?.hasAniListEntry == true) ? {
@@ -6011,7 +6311,7 @@ struct TvDetailsContent: View {
         let isOn = EpisodeShuffle.shared.isActive(seriesID: meta.id)
         guard meta.isSeries,
               isOn || shuffleAllSeries || EpisodeShuffle.suitsShuffle(genres: meta.genres),
-              episodes.filter { EpisodeShuffle.isEligible($0, in: episodes) }.count > 1 else { return nil }
+              episodes.filter({ EpisodeShuffle.isEligible($0, in: episodes) }).count > 1 else { return nil }
         return {
             cancelFocusRestoration()
             if isOn {
@@ -6310,6 +6610,15 @@ struct TvDetailsContent: View {
                         .onChange(of: uiState.companies.map(\.id)) { _, _ in
                             restoreFocusWhenAvailable(using: scrollProxy)
                         }
+                        .onChange(of: pendingDirectEpisodeScroll) { _, shouldScroll in
+                            guard shouldScroll else { return }
+                            pendingDirectEpisodeScroll = false
+                            var transaction = Transaction(animation: nil)
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                scrollProxy.scrollTo(TvDetailsScrollID.episodesSection, anchor: .top)
+                            }
+                        }
                     }
                     .opacity(isContentRevealed ? 1 : 0)
                     .onAppear {
@@ -6317,7 +6626,7 @@ struct TvDetailsContent: View {
                         // Back to a card (from a person's or a title's page): the content is
                         // there at once, where it was. Faded in, only the backdrop showed for a
                         // moment before it.
-                        guard initialFocusTarget == nil else {
+                        guard initialFocusTarget == nil, initialFocusEpisode == nil else {
                             isContentRevealed = true
                             return
                         }
@@ -6331,6 +6640,7 @@ struct TvDetailsContent: View {
                             year: meta.year,
                             isLive: false,
                             isReady: isTrailerRenderReady,
+                            captions: trailerCaptions,
                             onTrailerReady: {
                                 isTrailerRenderReady = true
                             },
@@ -6559,7 +6869,7 @@ struct TvDetailsContent: View {
                 status: $malStatus,
                 showingMenu: $showingMALMenu,
                 showingScore: $showingMALScore
-            ).concat(kitsuMenus(meta)))
+            ).concat(kitsuMenus(meta)).concat(ratingMenus(meta)))
             .onReceive(NotificationCenter.default.publisher(for: TraktSettingsStore.libraryChangedNotification).receive(on: RunLoop.main)) { _ in
                 progressRevision &+= 1
             }
@@ -6912,6 +7222,7 @@ struct TvDetailsContent: View {
         focusedDetailsSection = .episodes
         restoreGeneration &+= 1
         restoreEpisodeKey = key
+        pendingDirectEpisodeScroll = true
         restoreEpisodeFocus(to: key, generation: restoreGeneration)
     }
 
@@ -7394,7 +7705,7 @@ private struct TvDetailsSeasonSnapshot: Equatable {
 }
 
 /// Holds Details' background trailer player and metadata across view updates.
-private final class TvDetailsTrailerPlayerHolder: TrailerPlayerHolder {
+private final class TvDetailsTrailerPlayerHolder: TrailerPlayerHolder, @unchecked Sendable {
     var latestMeta: NuvioMeta?
     var delayCompleted = false
     var activeSource: TrailerPlaybackSource?
@@ -7679,14 +7990,25 @@ enum TvDetailsBlurredBackdrop {
 
 /// Settings → Layout → Details Page → Show Poster. A portrait poster card at the
 /// trailing edge of the hero; it does not take focus.
-private struct TvDetailsPoster: View {
+struct TvDetailsPoster: View {
     let urlString: String
     let title: String
+
+    @Environment(\.cardAppearance) private var cardAppearance
 
     private let width: CGFloat = 460
     private var height: CGFloat { width * 1.5 }
 
+    static func cornerRadius(for rawValue: String?) -> CGFloat {
+        AppCardStyle.cornerRadius(for: rawValue)
+    }
+
+    private var cornerRadius: CGFloat {
+        Self.cornerRadius(for: cardAppearance.cardCornerRadius)
+    }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         CachedPosterArtwork(
             urlString: urlString,
             width: width,
@@ -7694,9 +8016,9 @@ private struct TvDetailsPoster: View {
             placeholder: { placeholder }
         )
         .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(shape)
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            shape
                 .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.55), radius: 22, y: 12)
@@ -7797,8 +8119,9 @@ private struct TvDetailsActionRow: View {
     var onHostWatchParty: (() -> Void)? = nil
     let onWatchlistClick: () -> Void
     let onWatchedClick: () -> Void
-    var mdbListUserRating: Int? = nil
-    var showMdbListRating: Bool = false
+    var rateTitle: String = L10n.string("details_rate", fallback: "Rate")
+    var rateAccessibilityLabel: String = L10n.string("details_rate", fallback: "Rate")
+    var hasUserRating: Bool = false
     var onRateClick: (() -> Void)? = nil
     /// Settings → Integrations → AniList: the viewer's list status of this title ("Watching 5/12").
     var aniListTitle: String? = nil
@@ -7895,16 +8218,19 @@ private struct TvDetailsActionRow: View {
                 )
                 .disabled(entryLocked)
 
-                if showMdbListRating {
+                if let onRateClick {
                     TvDetailsActionButton(
-                        title: mdbListUserRating.map { "\($0)/10" },
-                        systemName: "star.fill",
-                        accessibilityLabel: mdbListUserRating.map { "MDBList rating \($0) out of 10" } ?? "Rate on MDBList",
-                        accessibilityHint: "Choose a personal rating on MDBList",
+                        title: rateTitle,
+                        systemName: hasUserRating ? "star.fill" : "star",
+                        iconColor: hasUserRating ? Color(red: 0.98, green: 0.78, blue: 0.14) : nil,
+                        focusedIconColor: hasUserRating ? Color(red: 0.78, green: 0.48, blue: 0.0) : nil,
+                        accessibilityLabel: rateAccessibilityLabel,
+                        accessibilityHint: L10n.string("details_rate_hint", fallback: "Rate this title on your connected trackers"),
                         isPrimary: false,
+                        isWide: hasUserRating,
                         focus: focus,
                         tag: .rate,
-                        action: { onRateClick?() },
+                        action: onRateClick,
                         onFocus: onFocus,
                         onBack: onBack
                     )
@@ -8150,7 +8476,7 @@ private struct TvDetailsKitsuMenus: ViewModifier {
                 if found == nil, let entryID, entryID > 0 {
                     found = await AniListOfflineMaps.shared.entry(aniListID: entryID)?.kitsu
                 }
-                guard KitsuSettings.showsDetailsButton, let kitsu = found else {
+                guard KitsuAccount.isLoggedIn, let kitsu = found else {
                     kitsuID = nil
                     entry = nil
                     return
@@ -8240,7 +8566,7 @@ private struct TvDetailsMALMenus: ViewModifier {
                 if found == nil, let entryID, entryID > 0 {
                     found = await MALEpisodeRatings.malID(aniListID: entryID)
                 }
-                guard MALSettings.showsDetailsButton, let mal = found else {
+                guard MALAccount.isLoggedIn, let mal = found else {
                     malID = nil
                     status = nil
                     return
@@ -8302,6 +8628,239 @@ private struct TvDetailsMALMenus: ViewModifier {
             : L10n.format("details_anime_episodes_count", fallback: "%d episodes", status.watched))
         if status.score > 0 { parts.append(L10n.format("details_anime_score_format", fallback: "Score %d/10", status.score)) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Unified Rating button dialogs: resolves all logged-in trackers supporting this title,
+/// lets the user pick a tracker when multiple are connected, then submits a 1–10 rating.
+private struct TvDetailsRatingMenus: ViewModifier {
+    let meta: NuvioMeta
+    let aniListTarget: AniListScrobbler.Target?
+    let malID: Int?
+    let malStatus: MALAccount.ListStatus?
+    let kitsuID: Int?
+    let kitsuEntry: KitsuAccount.Entry?
+    @Binding var availableTrackers: [RatingTracker]
+    @Binding var trackerRatings: [RatingTracker: Int]
+    @Binding var showingTrackerDialog: Bool
+    @Binding var showingValueDialog: Bool
+    @Binding var activeTracker: RatingTracker?
+
+    private struct RecentRatingWrite {
+        let metaID: String
+        let rating: Int?
+        let expiresAt: Date
+    }
+
+    @State private var pendingTracker: RatingTracker?
+    @State private var resolvedLibraryMeta: NuvioMeta?
+    @State private var refreshRevision = 0
+    @State private var recentWrites: [RatingTracker: RecentRatingWrite] = [:]
+    @State private var ratingErrorMessage: String?
+
+    private var taskID: String {
+        [
+            meta.id,
+            meta.imdbId ?? "",
+            meta.tmdbId.map(String.init) ?? "",
+            String(aniListTarget?.entryID ?? 0),
+            String(malID ?? 0),
+            String(malStatus?.score ?? -1),
+            String(kitsuID ?? 0),
+            String(kitsuEntry?.rating ?? -1),
+            String(TraktAuthStore.isAuthenticated),
+            String(SimklRuntimeSession.authenticatedState() != nil),
+            String(MdbListRuntimeSession.isAuthenticated()),
+            String(WeTrakrRuntimeSession.isAuthenticated()),
+            String(AniListAccount.isLoggedIn),
+            String(MALAccount.isLoggedIn),
+            String(KitsuAccount.isLoggedIn),
+            String(refreshRevision)
+        ].joined(separator: "|")
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: meta.id) { _, _ in
+                recentWrites = [:]
+            }
+            .task(id: taskID) {
+                let libraryMeta = await AniListService.libraryMeta(for: meta)
+                guard !Task.isCancelled else { return }
+                resolvedLibraryMeta = libraryMeta
+                let trackers = TrackerRatingsService.availableTrackers(
+                    meta: meta,
+                    libraryMeta: libraryMeta,
+                    aniListEntryID: aniListTarget?.entryID,
+                    malID: malID,
+                    kitsuID: kitsuID
+                )
+                availableTrackers = trackers
+                guard !trackers.isEmpty else {
+                    trackerRatings = [:]
+                    return
+                }
+                var fetched = await TrackerRatingsService.fetchRatings(
+                    trackers: trackers,
+                    meta: meta,
+                    libraryMeta: libraryMeta,
+                    aniListEntryID: aniListTarget?.entryID,
+                    malID: malID,
+                    kitsuID: kitsuID,
+                    malStatus: malStatus,
+                    kitsuEntry: kitsuEntry
+                )
+                guard !Task.isCancelled else { return }
+                let now = Date()
+                for (tracker, write) in recentWrites {
+                    guard write.metaID == meta.id, write.expiresAt > now else {
+                        recentWrites.removeValue(forKey: tracker)
+                        continue
+                    }
+                    if fetched[tracker] == write.rating {
+                        recentWrites.removeValue(forKey: tracker)
+                    } else if let rated = write.rating {
+                        fetched[tracker] = rated
+                    } else {
+                        fetched.removeValue(forKey: tracker)
+                    }
+                }
+                trackerRatings = fetched
+            }
+            .onReceive(NotificationCenter.default.publisher(for: TraktAuthStore.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: TraktRatingsService.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: SimklAuthStore.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: SimklRatingsService.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: MdbListAuthStore.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: MdbListRatingsService.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: WeTrakrAuthStore.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: WeTrakrRatingsService.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AniListAccount.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: MALAccount.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: KitsuAccount.changedNotification).receive(on: RunLoop.main)) { _ in
+                refreshRevision &+= 1
+            }
+            .confirmationDialog(
+                L10n.format("details_rate_title", fallback: "Rate %@", meta.name),
+                isPresented: $showingTrackerDialog,
+                titleVisibility: .visible
+            ) {
+                ForEach(availableTrackers) { tracker in
+                    Button(TrackerRatingsService.trackerRowLabel(for: tracker, rating: trackerRatings[tracker])) {
+                        pendingTracker = tracker
+                    }
+                }
+            }
+            .onChange(of: showingTrackerDialog) { _, isPresented in
+                guard !isPresented, let chosen = pendingTracker else { return }
+                pendingTracker = nil
+                activeTracker = chosen
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                    guard activeTracker == chosen else { return }
+                    showingValueDialog = true
+                }
+            }
+            .confirmationDialog(
+                valueDialogTitle,
+                isPresented: $showingValueDialog,
+                titleVisibility: .visible
+            ) {
+                ratingValueButtons
+            }
+            .alert(
+                L10n.string("details_rating_error_title", fallback: "Rating Failed"),
+                isPresented: Binding(
+                    get: { ratingErrorMessage != nil },
+                    set: { if !$0 { ratingErrorMessage = nil } }
+                )
+            ) {
+                Button(L10n.string("action_ok", fallback: "OK"), role: .cancel) {
+                    ratingErrorMessage = nil
+                }
+            } message: {
+                Text(ratingErrorMessage ?? "")
+            }
+    }
+
+    private var valueDialogTitle: String {
+        guard let activeTracker else {
+            return L10n.format("details_rate_title", fallback: "Rate %@", meta.name)
+        }
+        return L10n.format("details_rate_on_tracker", fallback: "Rate %1$@ on %2$@", meta.name, activeTracker.displayName)
+    }
+
+    @ViewBuilder
+    private var ratingValueButtons: some View {
+        let current = activeTracker.flatMap { trackerRatings[$0] }
+        ForEach(Array(stride(from: 10, through: 1, by: -1)), id: \.self) { rating in
+            Button("\(rating)/10" + (current == rating ? " ✓" : "")) {
+                submitRating(rating, for: activeTracker)
+            }
+        }
+        if current != nil {
+            Button(L10n.string("details_remove_rating", fallback: "Remove Rating"), role: .destructive) {
+                submitRating(nil, for: activeTracker)
+            }
+        }
+    }
+
+    private func submitRating(_ rating: Int?, for tracker: RatingTracker?) {
+        guard let tracker else { return }
+        let previous = trackerRatings[tracker]
+        let targetMeta = meta
+        recentWrites[tracker] = RecentRatingWrite(
+            metaID: targetMeta.id,
+            rating: rating,
+            expiresAt: Date().addingTimeInterval(15)
+        )
+        if let rating {
+            trackerRatings[tracker] = rating
+        } else {
+            trackerRatings.removeValue(forKey: tracker)
+        }
+        Task { @MainActor in
+            let outcome = await TrackerRatingsService.submitRating(
+                rating,
+                for: tracker,
+                meta: targetMeta,
+                libraryMeta: resolvedLibraryMeta,
+                aniListEntryID: aniListTarget?.entryID,
+                malID: malID,
+                kitsuID: kitsuID,
+                kitsuEntry: kitsuEntry
+            )
+            guard !outcome.succeeded, meta.id == targetMeta.id else { return }
+            recentWrites.removeValue(forKey: tracker)
+            if let previous {
+                trackerRatings[tracker] = previous
+            } else {
+                trackerRatings.removeValue(forKey: tracker)
+            }
+            if let message = outcome.errorMessage, !message.isEmpty {
+                ratingErrorMessage = message
+            }
+        }
     }
 }
 
@@ -8378,6 +8937,8 @@ private struct TvDetailsActionButton: View {
     var iconURL: URL? = nil
     /// The same from the app's own images (MyAnimeList).
     var iconAsset: String? = nil
+    var iconColor: Color? = nil
+    var focusedIconColor: Color? = nil
     let accessibilityLabel: String
     var accessibilityHint: String? = nil
     let isPrimary: Bool
@@ -8424,6 +8985,7 @@ private struct TvDetailsActionButton: View {
                 } else {
                     Image(systemName: systemName)
                         .font(.system(size: isPrimary ? 30 : 36, weight: .bold))
+                        .foregroundColor((isFilled ? focusedIconColor : iconColor) ?? foregroundColor)
                         .accessibilityHidden(true)
                 }
 
@@ -9773,6 +10335,26 @@ private struct TrailerMediaOption: Identifiable, Equatable {
     let title: String
     let isSelected: Bool
     let option: AVMediaSelectionOption?
+    /// A YouTube caption track, drawn by the overlay rather than AVPlayer.
+    var captionURL: String? = nil
+}
+
+/// A YouTube caption line over the fullscreen trailer.
+private struct TrailerCaptionText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 44, weight: .semibold))
+            .foregroundColor(.white)
+            .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .shadow(color: .black.opacity(0.85), radius: 3, x: 0, y: 1)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.horizontal, 160)
+    }
 }
 
 private struct TrailerSubtitleMenuButton: View, Equatable {
@@ -9893,6 +10475,8 @@ struct AVPlayerFullscreenOverlay: View {
     let isReady: Bool
     let liveProgrammes: [IPTVProgramme]
     let liveStartedAt: Date?
+    /// The trailer's YouTube caption tracks, offered beside the stream's own subtitles.
+    let captions: [NuvioSubtitle]
     let onTrailerReady: () -> Void
     let onDismiss: () -> Void
 
@@ -9904,6 +10488,7 @@ struct AVPlayerFullscreenOverlay: View {
         isReady: Bool,
         liveProgrammes: [IPTVProgramme] = [],
         liveStartedAt: Date? = nil,
+        captions: [NuvioSubtitle] = [],
         onTrailerReady: @escaping () -> Void,
         onDismiss: @escaping () -> Void
     ) {
@@ -9914,6 +10499,7 @@ struct AVPlayerFullscreenOverlay: View {
         self.isReady = isReady
         self.liveProgrammes = liveProgrammes
         self.liveStartedAt = liveStartedAt
+        self.captions = captions
         self.onTrailerReady = onTrailerReady
         self.onDismiss = onDismiss
     }
@@ -9938,6 +10524,8 @@ struct AVPlayerFullscreenOverlay: View {
     @State private var legibleGroup: AVMediaSelectionGroup? = nil
     @State private var selectedAudioId: String? = nil
     @State private var selectedSubtitleId: String? = nil
+    @State private var captionCues: [TrailerCaptionCue] = []
+    @State private var captionLoadTask: Task<Void, Never>? = nil
     @State private var controlsHideTask: Task<Void, Never>? = nil
     @State private var seekDebounceTask: Task<Void, Never>? = nil
     @State private var mediaSelectionLoadTask: Task<Void, Never>? = nil
@@ -10041,6 +10629,15 @@ struct AVPlayerFullscreenOverlay: View {
                 .opacity(showControls || showLiveInfoPanel ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: showControls || showLiveInfoPanel)
                 .zIndex(1)
+
+            if let caption = TrailerCaptions.text(at: currentTime, in: captionCues) {
+                TrailerCaptionText(text: caption)
+                    .padding(.bottom, showControls ? 250 : 90)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+                    .animation(.easeInOut(duration: 0.2), value: showControls)
+                    .zIndex(2)
+            }
 
             // 3. Loading Indicator if preparing
             if !isReady && !isSurfaceReady {
@@ -10164,8 +10761,16 @@ struct AVPlayerFullscreenOverlay: View {
                 controlsHideTask?.cancel()
             }
         }
+        .onChange(of: captions) { _, newCaptions in
+            // Another trailer took over: its tracks replace the old ones.
+            guard let selected = selectedSubtitleId, selected.hasPrefix("yt:"),
+                  !newCaptions.contains(where: { Self.captionOptionID($0.url) == selected }) else { return }
+            clearCaption()
+            selectedSubtitleId = nil
+        }
         .onDisappear {
             teardownTimeObserver()
+            clearCaption()
             pipController = nil
         }
         .onExitCommand {
@@ -10598,7 +11203,8 @@ struct AVPlayerFullscreenOverlay: View {
 
     private var subtitleNoneOption: TrailerMediaOption {
         guard let group = legibleGroup, let item = player.currentItem else {
-            return TrailerMediaOption(id: "off", title: L10n.string("action_none", fallback: "None"), isSelected: true, option: nil)
+            let isSel = selectedSubtitleId == nil || selectedSubtitleId == "off"
+            return TrailerMediaOption(id: "off", title: L10n.string("action_none", fallback: "None"), isSelected: isSel, option: nil)
         }
         let selected = item.currentMediaSelection.selectedMediaOption(in: group)
         let isSel = (selectedSubtitleId != nil) ? (selectedSubtitleId == "off") : (selected == nil)
@@ -10606,6 +11212,28 @@ struct AVPlayerFullscreenOverlay: View {
     }
 
     private var subtitleOptions: [TrailerMediaOption] {
+        streamSubtitleOptions + captionOptions
+    }
+
+    private var captionOptions: [TrailerMediaOption] {
+        captions.map { caption in
+            let id = Self.captionOptionID(caption.url)
+            let title = [SubtitleLanguageDisplay.name(for: caption.language), caption.label, caption.source]
+                .compactMap { $0 }
+                .joined(separator: " · ")
+            return TrailerMediaOption(
+                id: id,
+                title: title,
+                isSelected: selectedSubtitleId == id,
+                option: nil,
+                captionURL: caption.url
+            )
+        }
+    }
+
+    private static func captionOptionID(_ url: String) -> String { "yt:" + url }
+
+    private var streamSubtitleOptions: [TrailerMediaOption] {
         guard let group = legibleGroup, let item = player.currentItem else {
             return []
         }
@@ -10634,17 +11262,51 @@ struct AVPlayerFullscreenOverlay: View {
     }
 
     private func selectSubtitleOption(_ option: TrailerMediaOption) {
-        guard let item = player.currentItem,
-              let group = legibleGroup else { return }
-        if let opt = option.option {
-            item.select(opt, in: group)
+        let item = player.currentItem
+        if let captionURL = option.captionURL {
+            if let item, let group = legibleGroup {
+                item.select(nil, in: group)
+            }
             selectedSubtitleId = option.id
+            loadCaption(captionURL)
         } else {
-            item.select(nil, in: group)
-            selectedSubtitleId = "off"
+            clearCaption()
+            if let opt = option.option {
+                guard let item, let group = legibleGroup else { return }
+                item.select(opt, in: group)
+                selectedSubtitleId = option.id
+            } else {
+                if let item, let group = legibleGroup {
+                    item.select(nil, in: group)
+                }
+                selectedSubtitleId = "off"
+            }
         }
         controlsAutoHideSuspended = false
         scheduleControlsHide(after: 10.0)
+    }
+
+    /// Fetches the YouTube track and draws it; back to None when it can't be read.
+    private func loadCaption(_ urlString: String) {
+        clearCaption()
+        guard let url = URL(string: urlString) else { return }
+        let id = Self.captionOptionID(urlString)
+        captionLoadTask = Task { @MainActor in
+            let cues = await TrailerCaptions.load(from: url)
+            guard !Task.isCancelled, selectedSubtitleId == id else { return }
+            captionLoadTask = nil
+            if cues.isEmpty {
+                selectedSubtitleId = "off"
+            } else {
+                captionCues = cues
+            }
+        }
+    }
+
+    private func clearCaption() {
+        captionLoadTask?.cancel()
+        captionLoadTask = nil
+        captionCues = []
     }
 
     private func handleControlsExit() {
@@ -11797,11 +12459,14 @@ private struct TvDetailsEpisodes: View {
 
     private var watchPartySelectionPrompt: some View {
         HStack(spacing: 18) {
-            Label("Choose an episode for your Watch Party", systemImage: "person.2.fill")
+            Label(
+                L10n.string("party_choose_episode_prompt", fallback: "Choose an episode for your Watch Party"),
+                systemImage: "person.2.fill"
+            )
                 .font(.system(size: 23, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer()
-            Button("Cancel", action: onCancelWatchPartySelection)
+            Button(L10n.string("action_cancel", fallback: "Cancel"), action: onCancelWatchPartySelection)
                 .buttonStyle(PosterCardButtonStyle())
                 .focusEffectDisabledIfAvailable()
         }
@@ -12374,15 +13039,7 @@ private struct TvDetailsEpisodes: View {
     }
 
     private func seasonTitle(_ season: Int) -> String {
-        // AniList titles name each tab after its AniList entry; the year is drawn apart.
-        if let label = AniListTitleIndex.tabLabel(metaID: meta.id, season: season) {
-            return label.name
-        }
-        if AnimeSource.isAnimeTitleID(meta.id) {
-            // AniList's entries aren't seasons.
-            return seasons.count > 1 ? "Part \(season)" : "Episodes"
-        }
-        return season <= 0 ? "Specials" : "Season \(season)"
+        DetailsScreen.seasonTitle(metaID: meta.id, season: season, seasonCount: seasons.count)
     }
 
     /// The year of an AniList tab, smaller and dimmer next to its name.
@@ -13268,6 +13925,7 @@ private struct TvStreamPickerOverlay: View {
     @AppStorage(SettingsKey.streamListHideTitle) private var streamListHideTitle = false
     @AppStorage(SettingsKey.streamListHideDescription) private var streamListHideDescription = false
     @AppStorage(SettingsKey.streamListSymbolIcons) private var streamListSymbolIcons = false
+    @AppStorage(SettingsKey.streamListFilterCounts) private var streamListFilterCounts = true
     @AppStorage(SettingsKey.streamListTitleSize) private var streamListTitleSize = StreamListStyle.TitleSize.standard.rawValue
     @AppStorage(SettingsKey.streamListTitleWeight) private var streamListTitleWeight = StreamListStyle.TitleWeight.standard.rawValue
     @AppStorage(SettingsKey.streamListDetailSize) private var streamListDetailSize = StreamListStyle.Step.standard.rawValue
@@ -13326,14 +13984,24 @@ private struct TvStreamPickerOverlay: View {
     /// themselves (`TvUsenetAvailabilityReader`), so this view does not.
     @State private var usenetRows = StreamPickerUsenetRows.empty
     @State private var usenetOrderRevision = UsenetAvailabilityChecker.shared.orderRevision
+    /// True when background results that would insert or reorder rows above the focused
+    /// stream are held back until focus leaves the list (or the user filters/sorts/refreshes).
+    @State private var hasPendingListUpdate = false
+    /// Count of newly arrived rows waiting above the focused stream (0 if only reordered).
+    @State private var pendingAboveCount = 0
+    /// Monotonic uptime deadline until which a direct Select on a stream card is ignored
+    /// after the list moves underneath the viewer.
+    @State private var listMovedGuardUntil: TimeInterval?
     /// The cards' actions go through this, so a card that skips redrawing still reaches
     /// the list's current `select` (`TvStreamCard` is Equatable).
     @State private var cardActions = TvStreamCardActions()
+    @State private var cachedOnlyHidAllStreams = false
 
 
     private let filterAllKey = "filter::all"
     private let sortKey = "filter::sort"
     private let refreshKey = "filter::refresh"
+    private let showAllCacheKey = "empty::showAllCache"
 
     private func filterKey(_ addonId: String) -> String { "filter::\(addonId)" }
 
@@ -13348,7 +14016,11 @@ private struct TvStreamPickerOverlay: View {
     }
 
     private var showsCachedOnlyFilter: Bool {
-        DebridResolver(store: ProfileSettings.current).isEnabled && SmartPlaybackSelector.effectiveCachedOnly(true, contentType: meta.type)
+        StreamPickerListBuilder.showsCachedOnlyFilter(
+            debridEnabled: DebridResolver(store: ProfileSettings.current).isEnabled,
+            cachedOnlyPreference: cachedOnly,
+            contentType: meta.type
+        )
     }
 
     private var effectivePreferAV1Sources: Bool {
@@ -13385,6 +14057,7 @@ private struct TvStreamPickerOverlay: View {
             hideTitle: streamListHideTitle,
             hideDescription: streamListHideDescription,
             symbolIcons: streamListSymbolIcons,
+            showFilterCounts: streamListFilterCounts,
             titleSize: streamListTitleSize,
             titleWeight: streamListTitleWeight,
             detailSize: streamListDetailSize,
@@ -13508,6 +14181,9 @@ private struct TvStreamPickerOverlay: View {
                 }
                 if let newValue, activePickerRowFocusIDs.contains(newValue) {
                     lastFocusedSourceRowID = newValue
+                }
+                if let newValue, newValue.hasPrefix("filter::"), hasPendingListUpdate {
+                    flushPendingListUpdate()
                 }
                 // Focusing a source must not request its URL: even a small
                 // range probe can cause an add-on to add or download a release.
@@ -13682,7 +14358,41 @@ private struct TvStreamPickerOverlay: View {
         )
     }
 
+    private func armListMovedClickGuard() {
+        let now = ProcessInfo.processInfo.systemUptime
+        listMovedGuardUntil = max(
+            listMovedGuardUntil ?? now,
+            now + StreamPickerListBuilder.listMovedClickGuardDuration
+        )
+    }
+
+    private func isSelectionGuarded() -> Bool {
+        StreamPickerListBuilder.shouldIgnoreSelection(
+            now: ProcessInfo.processInfo.systemUptime,
+            guardedUntil: listMovedGuardUntil
+        )
+    }
+
+    private func currentAnchorRowID(in rowIDs: [String]) -> String? {
+        if let focusedItem {
+            return rowIDs.contains(focusedItem) ? focusedItem : nil
+        }
+        if didSeedStreamFocus, let lastFocusedSourceRowID, rowIDs.contains(lastFocusedSourceRowID) {
+            return lastFocusedSourceRowID
+        }
+        return nil
+    }
+
+    private func flushPendingListUpdate() {
+        hasPendingListUpdate = false
+        pendingAboveCount = 0
+        refreshDisplayedStreamsIfNeeded(allowHold: false)
+    }
+
     private func select(_ stream: NuvioStream, player: ExternalPlayer?) {
+        if player == nil, isSelectionGuarded() {
+            return
+        }
         guard let reason = stream.unavailabilityReason else {
             let hasDebrid = DebridResolver(store: ProfileSettings.current).isEnabled
             let hasP2P = TorrentSettings.isEnabled()
@@ -13698,23 +14408,40 @@ private struct TvStreamPickerOverlay: View {
     }
 
     /// Rebuilds the cached list only when derivation inputs actually change.
-    private func refreshDisplayedStreamsIfNeeded() {
+    private func refreshDisplayedStreamsIfNeeded(allowHold: Bool = true) {
         let key = listCacheKey
         guard key != displayedStreamsCacheKey else {
-            refreshLastPlayedSourceMatch(in: displayedStreams, rowFocusIDs: displayedStreamRowFocusIDs)
-            promotedDisplayedStreams = StreamPickerListBuilder.promotingPlayableSource(
-                at: lastPlayedSourceIndex,
+            hasPendingListUpdate = false
+            pendingAboveCount = 0
+            let lastPlayed = resolveLastPlayedSourceMatch(in: displayedStreams, rowFocusIDs: displayedStreamRowFocusIDs)
+            let candidatePromotedStreams = StreamPickerListBuilder.promotingPlayableSource(
+                at: lastPlayed.index,
                 in: displayedStreams
             )
-            promotedDisplayedStreamRowFocusIDs = StreamPickerListBuilder.promotingRowFocusIDs(
-                at: lastPlayedSourceIndex,
+            let candidatePromotedRowFocusIDs = StreamPickerListBuilder.promotingRowFocusIDs(
+                at: lastPlayed.index,
                 in: displayedStreamRowFocusIDs
             )
+            if allowHold,
+               let anchorID = currentAnchorRowID(in: activePickerRowFocusIDs),
+               case .changedAboveAnchor(let newAboveCount) = StreamPickerListBuilder.anchorChange(
+                   from: activePickerRowFocusIDs,
+                   to: candidatePromotedRowFocusIDs,
+                   anchorID: anchorID
+               ) {
+                hasPendingListUpdate = true
+                pendingAboveCount = newAboveCount
+                return
+            }
+            applyLastPlayedSourceMatch(lastPlayed)
+            promotedDisplayedStreams = candidatePromotedStreams
+            promotedDisplayedStreamRowFocusIDs = candidatePromotedRowFocusIDs
             refreshUsenetRows()
             return
         }
         // The row the viewer is on, and where it is, for a release found incomplete under it.
         let rowIDsBefore = activeSourceRowFocusIDs
+        let pickerRowIDsBefore = activePickerRowFocusIDs
         let focusedBefore = focusedItem
         let focusedIndexBefore = focusedBefore.flatMap { id in rowIDsBefore.firstIndex(of: id) }
         // Usenet releases known incomplete after their add-on's other streams (and, with Played
@@ -13739,24 +14466,85 @@ private struct TvStreamPickerOverlay: View {
             groups: groups,
             selectedAddonId: selectedAddonId
         )
-        displayedStreams = refreshedStreams
-        displayedStreamRowFocusIDs = StreamPickerListBuilder.rowFocusIDs(
+        let refreshedRowFocusIDs = StreamPickerListBuilder.rowFocusIDs(
             for: refreshedStreams,
             inSourceOrder: sourceStreams
         )
-        displayedStreamsCacheKey = key
-        refreshLastPlayedSourceMatch(in: refreshedStreams, rowFocusIDs: displayedStreamRowFocusIDs)
-        promotedDisplayedStreams = StreamPickerListBuilder.promotingPlayableSource(
-            at: lastPlayedSourceIndex,
+        let candidateLastPlayed = resolveLastPlayedSourceMatch(in: refreshedStreams, rowFocusIDs: refreshedRowFocusIDs)
+        let candidatePromotedStreams = StreamPickerListBuilder.promotingPlayableSource(
+            at: candidateLastPlayed.index,
             in: refreshedStreams
         )
-        promotedDisplayedStreamRowFocusIDs = StreamPickerListBuilder.promotingRowFocusIDs(
-            at: lastPlayedSourceIndex,
-            in: displayedStreamRowFocusIDs
+        let candidatePromotedRowFocusIDs = StreamPickerListBuilder.promotingRowFocusIDs(
+            at: candidateLastPlayed.index,
+            in: refreshedRowFocusIDs
         )
+        let candidateSourceRowsWithIDs: [TvStreamPickerRow] = {
+            let rows = zip(candidatePromotedStreams, candidatePromotedRowFocusIDs).map {
+                TvStreamPickerRow(stream: $0, focusID: $1)
+            }
+            guard pickerSortOption == .recommended,
+                  let candidateLastPlayedFocusID = candidateLastPlayed.rowFocusID else { return rows }
+            return rows.filter { $0.focusID != candidateLastPlayedFocusID }
+        }()
+        let candidateSourceRowIDs = candidateSourceRowsWithIDs.map(\.focusID)
+        let isBackgroundUpdate = StreamPickerListBuilder.isBackgroundListUpdate(
+            from: displayedStreamsCacheKey,
+            to: key
+        )
+        let incompleteReplacement = StreamPickerListBuilder.rowTakingPlace(
+            of: focusedBefore,
+            wasAt: focusedIndexBefore,
+            in: candidateSourceRowIDs,
+            isIncomplete: { id in
+                candidateSourceRowsWithIDs.first(where: { $0.focusID == id }).map {
+                    UsenetAvailabilityChecker.shared.isIncomplete($0.stream)
+                } ?? false
+            }
+        )
+        let anchorID = currentAnchorRowID(in: pickerRowIDsBefore)
+        let anchorChange = StreamPickerListBuilder.anchorChange(
+            from: pickerRowIDsBefore,
+            to: candidatePromotedRowFocusIDs,
+            anchorID: anchorID
+        )
+        // Hold background arrivals that would insert or reorder rows above the focused stream,
+        // keeping the focused card still. Let the incomplete-Usenet swap (#872) proceed.
+        if allowHold,
+           isBackgroundUpdate,
+           incompleteReplacement == nil,
+           case .changedAboveAnchor(let newAboveCount) = anchorChange {
+            hasPendingListUpdate = true
+            pendingAboveCount = newAboveCount
+            return
+        }
+        hasPendingListUpdate = false
+        pendingAboveCount = 0
+        displayedStreams = refreshedStreams
+        cachedOnlyHidAllStreams = StreamPickerListBuilder.cachedOnlyFilteredOutAllStreams(
+            streams: streams,
+            groups: groups,
+            selectedAddonId: selectedAddonId,
+            includeDebrid: includeDebrid,
+            cachedOnly: effectiveCachedOnly,
+            preserveAddonStreams: preserveAddonOrder,
+            includeUnknownCacheStatus: true,
+            displayedCount: refreshedStreams.count
+        )
+        displayedStreamRowFocusIDs = refreshedRowFocusIDs
+        displayedStreamsCacheKey = key
+        applyLastPlayedSourceMatch(candidateLastPlayed)
+        promotedDisplayedStreams = candidatePromotedStreams
+        promotedDisplayedStreamRowFocusIDs = candidatePromotedRowFocusIDs
         refreshUsenetRows()
         let rowIDs = activeSourceRowFocusIDs
-        keepFocusInPlace(ifIncomplete: focusedBefore, wasAt: focusedIndexBefore, in: rowIDs)
+        if let incompleteReplacement {
+            armListMovedClickGuard()
+            lastFocusedSourceRowID = incompleteReplacement
+            grabFocus(incompleteReplacement, attempt: 0)
+        } else if isBackgroundUpdate, case .changedAboveAnchor = anchorChange {
+            armListMovedClickGuard()
+        }
         // Keep the row the viewer is on inside the rendered page. While focus
         // is in flight after a rebuild, that is the row that last held it.
         let focusedIndex = focusedItem.flatMap { id in rowIDs.firstIndex(of: id) }
@@ -13764,30 +14552,25 @@ private struct TvStreamPickerOverlay: View {
         visibleStreamLimit = max(StreamPickerListBuilder.defaultPageSize, (focusedIndex ?? -1) + 1)
     }
 
-    /// A release the availability check finds incomplete while it's focused goes last; the
-    /// focus stays where it was, on the stream that moves up into its place, instead of going
-    /// down the list with it.
-    private func keepFocusInPlace(ifIncomplete focused: String?, wasAt oldIndex: Int?, in rowIDs: [String]) {
-        let rows = activeSourceRowsWithFocusIDs
-        guard let replacement = StreamPickerListBuilder.rowTakingPlace(
-            of: focused,
-            wasAt: oldIndex,
-            in: rowIDs,
-            isIncomplete: { id in
-                rows.first(where: { $0.focusID == id }).map { UsenetAvailabilityChecker.shared.isIncomplete($0.stream) } ?? false
-            }
-        ) else { return }
-        lastFocusedSourceRowID = replacement
-        grabFocus(replacement, attempt: 0)
+    private struct ResolvedLastPlayedSource {
+        let match: LastManualSourceStore.Match?
+        let stream: NuvioStream?
+        let rowFocusID: String?
+        let index: Int?
+
+        static let none = ResolvedLastPlayedSource(match: nil, stream: nil, rowFocusID: nil, index: nil)
     }
 
-    private func refreshLastPlayedSourceMatch(in streams: [NuvioStream], rowFocusIDs: [String]) {
+    private func applyLastPlayedSourceMatch(_ resolved: ResolvedLastPlayedSource) {
+        lastPlayedSourceMatch = resolved.match
+        lastPlayedSourceStream = resolved.stream
+        lastPlayedSourceIndex = resolved.index
+        lastPlayedSourceRowFocusID = resolved.rowFocusID
+    }
+
+    private func resolveLastPlayedSourceMatch(in streams: [NuvioStream], rowFocusIDs: [String]) -> ResolvedLastPlayedSource {
         guard let scope = rememberedSourceScope else {
-            lastPlayedSourceMatch = nil
-            lastPlayedSourceStream = nil
-            lastPlayedSourceRowFocusID = nil
-            lastPlayedSourceIndex = nil
-            return
+            return .none
         }
         let playableIndices = streams.indices.filter {
             !streams[$0].isNotPlayable && streams[$0].unavailabilityReason == nil
@@ -13817,16 +14600,14 @@ private struct TvStreamPickerOverlay: View {
             season: scope.season, episode: scope.episode
         ), let index = eligibleIndices.first(where: { streams[$0].id == match.sourceID }),
            rowFocusIDs.indices.contains(index) else {
-            lastPlayedSourceMatch = nil
-            lastPlayedSourceStream = nil
-            lastPlayedSourceRowFocusID = nil
-            lastPlayedSourceIndex = nil
-            return
+            return .none
         }
-        lastPlayedSourceMatch = match
-        lastPlayedSourceStream = streams[index]
-        lastPlayedSourceIndex = index
-        lastPlayedSourceRowFocusID = rowFocusIDs[index]
+        return ResolvedLastPlayedSource(
+            match: match,
+            stream: streams[index],
+            rowFocusID: rowFocusIDs[index],
+            index: index
+        )
     }
 
     @MainActor
@@ -14065,7 +14846,7 @@ private struct TvStreamPickerOverlay: View {
     /// Sort or the cached-only filter differs from the default, so the
     /// options button shows a dot.
     private var filterOptionsActive: Bool {
-        pickerSortOption != .quality || (showsCachedOnlyFilter && cachedOnly)
+        pickerSortOption != .quality || effectiveCachedOnly
     }
 
     private var filterRow: some View {
@@ -14091,7 +14872,15 @@ private struct TvStreamPickerOverlay: View {
                 GlassControlsContainer(spacing: 8) {
                     HStack(spacing: 18) {
                         TvStreamFilterButton(
-                            title: L10n.string("action_all", fallback: "All"),
+                            title: StreamPickerListBuilder.filterTitle(
+                                L10n.string("action_all", fallback: "All"),
+                                count: StreamPickerListBuilder.sourceStreams(
+                                    streams: streams,
+                                    groups: groups,
+                                    selectedAddonId: nil
+                                ).count,
+                                showsCount: streamListFilterCounts
+                            ),
                             isSelected: selectedAddonId == nil,
                             focusBinding: $focusedItem,
                             focusValue: filterAllKey,
@@ -14101,7 +14890,12 @@ private struct TvStreamPickerOverlay: View {
                         // Preserve configured add-on order from discovery groups.
                         ForEach(filterGroups) { group in
                             TvStreamFilterButton(
-                                title: group.isLoading ? "\(group.displayName)…" : group.displayName,
+                                title: StreamPickerListBuilder.filterTitle(
+                                    group.displayName,
+                                    count: group.streams.count,
+                                    isLoading: group.isLoading,
+                                    showsCount: streamListFilterCounts
+                                ),
                                 isSelected: selectedAddonId == group.addonId,
                                 focusBinding: $focusedItem,
                                 focusValue: filterKey(group.addonId),
@@ -14273,6 +15067,17 @@ private struct TvStreamPickerOverlay: View {
                                 .font(.system(size: 26, weight: .regular))
                                 .foregroundColor(.white.opacity(0.55))
                                 .multilineTextAlignment(.center)
+                        }
+
+                        if cachedOnlyHidAllStreams && selectedGroupError == nil {
+                            TvStreamFilterButton(
+                                title: L10n.string("details_all_cache", fallback: "All cache"),
+                                isSelected: false,
+                                focusBinding: $focusedItem,
+                                focusValue: showAllCacheKey,
+                                action: { cachedOnly = false }
+                            )
+                            .padding(.top, 8)
                         }
                     }
                 }
@@ -14457,9 +15262,50 @@ private struct TvStreamPickerOverlay: View {
             AppPanelStyle.shape()
                 .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
+        .overlay(alignment: .top) {
+            if hasPendingListUpdate {
+                pendingResultsBanner
+                    .offset(y: -18)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: hasPendingListUpdate)
         .task(id: speedCandidates.map(\.id).joined(separator: "|")) {
             checkSpeed(of: speedCandidates)
         }
+    }
+
+    private var pendingResultsBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.up.circle.fill")
+                .font(.system(size: 20, weight: .semibold))
+            Text(
+                pendingAboveCount > 0
+                    ? L10n.format(
+                        pendingAboveCount == 1
+                            ? "details_new_source_above_singular"
+                            : "details_new_sources_above_plural",
+                        fallback: pendingAboveCount == 1
+                            ? "1 new source above · Press Up to show"
+                            : "%d new sources above · Press Up to show",
+                        pendingAboveCount
+                    )
+                    : L10n.string(
+                        "details_sources_updated_above",
+                        fallback: "Sources updated above · Press Up to show"
+                    )
+            )
+            .font(.system(size: 20, weight: .semibold))
+            .lineLimit(1)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(Color.black.opacity(0.84)))
+        .overlay(Capsule().stroke(Color.white.opacity(0.22), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 8, y: 4)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 
     static let speedCheckCandidateCount = 3
@@ -14511,7 +15357,13 @@ private struct TvStreamPickerOverlay: View {
             if selectedGroup.error != nil {
                 return L10n.format("details_addon_failed", fallback: "%@ failed", selectedGroup.displayName)
             }
+            if !selectedGroupIsLoading && cachedOnlyHidAllStreams {
+                return L10n.string("details_no_cached_streams_found", fallback: "No cached streams found")
+            }
             return L10n.format("details_no_streams_from_addon", fallback: "No streams from %@", selectedGroup.displayName)
+        }
+        if !isLoading && cachedOnlyHidAllStreams {
+            return L10n.string("details_no_cached_streams_found", fallback: "No cached streams found")
         }
         switch emptyReason {
         case .noAddonsConfigured:
@@ -14528,6 +15380,9 @@ private struct TvStreamPickerOverlay: View {
     private var emptyPanelDetail: String? {
         if let error = selectedGroupError {
             return error
+        }
+        if !isLoading && !selectedGroupIsLoading && cachedOnlyHidAllStreams {
+            return L10n.string("details_cached_only_hiding_streams", fallback: "Cached Only is hiding available streams. Switch to All cache to view them.")
         }
         switch emptyReason {
         case .noAddonsConfigured:
@@ -14623,6 +15478,7 @@ private struct TvStreamPickerOverlay: View {
                     visibleStreamLimit = max(visibleStreamLimit, index + 1)
                     restoredSourceFocusID = last
                     sourceFocusScrollRequest &+= 1
+                    armListMovedClickGuard()
                     // The row may be far down a lazy list now. Scroll to it
                     // first, and ask for focus once it has had time to render.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -14674,6 +15530,10 @@ private struct TvStreamPickerOverlay: View {
         guard !isResolvingDebrid else { return }
         didSeedStreamFocus = false
         restoredSourceFocusID = nil
+        lastFocusedSourceRowID = nil
+        hasPendingListUpdate = false
+        pendingAboveCount = 0
+        listMovedGuardUntil = nil
         isRefreshing = true
         onRefresh?()
 
@@ -15025,7 +15885,7 @@ struct StreamListPreview: View {
         HStack(spacing: 18) {
             ForEach(["All", "Torrentio"], id: \.self) { name in
                 let selected = name == "All"
-                Text(name)
+                Text(StreamPickerListBuilder.filterTitle(name, count: Self.samples.count, showsCount: style.showFilterCounts))
                     .font(.system(size: 26, weight: .medium))
                     .foregroundColor(selected ? .black : .white)
                     .padding(.horizontal, 26)
@@ -15055,8 +15915,10 @@ struct TvStreamCardPresentation {
     let fileSizeLabel: String?
     let badgePlacement: StreamBadgePlacement
     let showAddonLogo: Bool
+    let isPending: Bool
 
     init(stream: NuvioStream, badgeSettings: StreamBadgeSettingsSnapshot) {
+        isPending = false
         fileSizeLabel = badgeSettings.showFileSizeBadges
             ? StreamBadgeSizing.fileSizeLabel(for: stream)
             : nil
@@ -15098,6 +15960,9 @@ struct TvStreamCardPresentation {
         fileSizeLabel = nil
         badgePlacement = badgeSettings.badgePlacement
         showAddonLogo = badgeSettings.showAddonLogo
+        isPending = badgeSettings.useNuvioBadges
+            || badgeSettings.showFileSizeBadges
+            || badgeSettings.rules.activeImport != nil
     }
 }
 
@@ -15203,6 +16068,7 @@ struct TvStreamCard: View, Equatable {
             && lhs.fileSizeLabel == rhs.fileSizeLabel
             && lhs.badgePlacement == rhs.badgePlacement
             && lhs.showAddonLogo == rhs.showAddonLogo
+            && lhs.isPending == rhs.isPending
             && lhs.style == rhs.style
             && lhs.previewFocused == rhs.previewFocused
             && lhs.availability == rhs.availability
@@ -15219,6 +16085,7 @@ struct TvStreamCard: View, Equatable {
     private let fileSizeLabel: String?
     private let badgePlacement: StreamBadgePlacement
     private let showAddonLogo: Bool
+    private let isPending: Bool
     /// Settings → Playback → Stream List.
     private let style: StreamListStyle
     /// The Stream List preview draws its first card as focused.
@@ -15261,13 +16128,25 @@ struct TvStreamCard: View, Equatable {
         self.previewFocused = previewFocused
         self.importedBadges = presentation.importedBadges
         self.nuvioBadges = presentation.nuvioBadges
-        self.fileSizeLabel = style.hideFileSize ? nil : presentation.fileSizeLabel
+        let resolvedFileSizeLabel = style.hideFileSize ? nil : presentation.fileSizeLabel
+        self.fileSizeLabel = resolvedFileSizeLabel
         self.badgePlacement = presentation.badgePlacement
         self.showAddonLogo = presentation.showAddonLogo
+        self.isPending = presentation.isPending
         self.externalFocus = externalFocus
         self.action = action
         self.onSelectPlayer = onSelectPlayer
-        let resolvedText = style.resolvedCardText(for: stream)
+        let hasBadges = !presentation.importedBadges.isEmpty
+            || !presentation.nuvioBadges.isEmpty
+            || resolvedFileSizeLabel != nil
+        let hasOtherContent = hasBadges
+            || presentation.isPending
+            || presentation.showAddonLogo
+            || lastPlayedAt != nil
+            || isPlaying
+            || stream.debridCacheStatusUnavailable == true
+            || availability != nil
+        let resolvedText = style.resolvedCardText(for: stream, hasOtherContent: hasOtherContent)
         self.primaryName = resolvedText.primaryName
         self.secondaryName = resolvedText.secondaryName
         self.descriptionText = resolvedText.descriptionText
@@ -15287,6 +16166,14 @@ struct TvStreamCard: View, Equatable {
 
     var body: some View {
         let showImportedBadges = !importedBadges.isEmpty || !nuvioBadges.isEmpty || fileSizeLabel != nil
+        let hasMiddleTextContent = primaryName != nil
+            || secondaryName != nil
+            || (descriptionText.map { !$0.isEmpty } ?? false)
+            || lastPlayedAt != nil
+            || isPlaying
+            || stream.debridCacheStatusUnavailable == true
+            || availability != nil
+        let hasMiddleRow = hasMiddleTextContent || showAddonLogo
         let metrics = style.metrics
         let looksFocused = isFocused || previewFocused
         // The focused card can show everything (Expand Focused Card).
@@ -15301,88 +16188,90 @@ struct TvStreamCard: View, Equatable {
                     badgeRow
                 }
 
-                HStack(alignment: .center, spacing: 34) {
-                    VStack(alignment: .leading, spacing: metrics.lineSpacing) {
-                        if let primaryName {
-                            StreamSymbolText.text(primaryName, symbols: style.symbolIcons)
-                                .font(.system(size: style.primaryTitleFontSize, weight: style.primaryTitleFontWeight))
-                                .foregroundColor(.white)
-                                .lineLimit(nameLines)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                if hasMiddleRow {
+                    HStack(alignment: .center, spacing: 34) {
+                        VStack(alignment: .leading, spacing: metrics.lineSpacing) {
+                            if let primaryName {
+                                StreamSymbolText.text(primaryName, symbols: style.symbolIcons)
+                                    .font(.system(size: style.primaryTitleFontSize, weight: style.primaryTitleFontWeight))
+                                    .foregroundColor(.white)
+                                    .lineLimit(nameLines)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
 
-                        if let secondaryName {
-                            StreamSymbolText.text(secondaryName, symbols: style.symbolIcons)
-                                .font(.system(size: style.secondaryTitleFontSize, weight: style.secondaryTitleFontWeight))
-                                .foregroundColor(.white)
-                                .lineLimit(nameLines)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                            if let secondaryName {
+                                StreamSymbolText.text(secondaryName, symbols: style.symbolIcons)
+                                    .font(.system(size: style.secondaryTitleFontSize, weight: style.secondaryTitleFontWeight))
+                                    .foregroundColor(.white)
+                                    .lineLimit(nameLines)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
 
-                        if let description = descriptionText, !description.isEmpty {
-                            StreamSymbolText.text(description, symbols: style.symbolIcons)
-                                .font(.system(size: style.detailFont(26), weight: .regular))
-                                .foregroundColor(.white.opacity(0.62))
-                                .lineSpacing(style.detailLineSpacing)
-                                .lineLimit(descriptionLines)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                            if let description = descriptionText, !description.isEmpty {
+                                StreamSymbolText.text(description, symbols: style.symbolIcons)
+                                    .font(.system(size: style.detailFont(26), weight: .regular))
+                                    .foregroundColor(.white.opacity(0.62))
+                                    .lineSpacing(style.detailLineSpacing)
+                                    .lineLimit(descriptionLines)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
 
-                        if let lastPlayedAt {
-                            HStack(spacing: 6) {
-                                Text(L10n.string("details_last_played", fallback: "Last played"))
-                                TimelineView(.periodic(from: lastPlayedAt, by: 60)) { context in
-                                    Text(NuvioLastPlayedDisplay.formatted(from: lastPlayedAt, relativeTo: context.date))
+                            if let lastPlayedAt {
+                                HStack(spacing: 6) {
+                                    Text(L10n.string("details_last_played", fallback: "Last played"))
+                                    TimelineView(.periodic(from: lastPlayedAt, by: 60)) { context in
+                                        Text(NuvioLastPlayedDisplay.formatted(from: lastPlayedAt, relativeTo: context.date))
+                                    }
                                 }
+                                .font(.system(size: style.detailFont(22), weight: .medium))
+                                .foregroundColor(.white.opacity(0.58))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                             }
-                            .font(.system(size: style.detailFont(22), weight: .medium))
-                            .foregroundColor(.white.opacity(0.58))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
 
-                        if isPlaying {
-                            HStack(spacing: 8) {
-                                Image(systemName: "checkmark")
-                                Text(L10n.string("player_now_playing", fallback: "Now Playing"))
+                            if isPlaying {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "checkmark")
+                                    Text(L10n.string("player_now_playing", fallback: "Now Playing"))
+                                }
+                                .font(.system(size: style.detailFont(22), weight: .bold))
+                                .foregroundColor(.white.opacity(0.85))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                             }
-                            .font(.system(size: style.detailFont(22), weight: .bold))
-                            .foregroundColor(.white.opacity(0.85))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: false, vertical: true)
+
+                            if stream.debridCacheStatusUnavailable == true {
+                                Text(L10n.string(
+                                    "debrid_cache_status_unavailable",
+                                    fallback: "Cache status unavailable"
+                                ))
+                                .font(.system(size: style.detailFont(22), weight: .medium))
+                                .foregroundColor(.white.opacity(0.52))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            if let availability {
+                                TvStreamAvailabilityLine(state: availability, fontSize: style.detailFont(22))
+                            }
+
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        if stream.debridCacheStatusUnavailable == true {
-                            Text(L10n.string(
-                                "debrid_cache_status_unavailable",
-                                fallback: "Cache status unavailable"
-                            ))
-                            .font(.system(size: style.detailFont(22), weight: .medium))
-                            .foregroundColor(.white.opacity(0.52))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
+                        if showAddonLogo {
+                            Spacer(minLength: 28)
 
-                        if let availability {
-                            TvStreamAvailabilityLine(state: availability, fontSize: style.detailFont(22))
-                        }
+                            VStack(spacing: 18) {
+                                addonLogo
 
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    if showAddonLogo {
-                        Spacer(minLength: 28)
-
-                        VStack(spacing: 18) {
-                            addonLogo
-
-                            if !style.hideAddonName, let addonName = stream.addonName {
-                                Text(addonName)
-                                    .font(.system(size: style.font(22), weight: .medium))
-                                    .foregroundColor(.white.opacity(0.42))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(width: 220)
+                                if !style.hideAddonName, let addonName = stream.addonName {
+                                    Text(addonName)
+                                        .font(.system(size: style.font(22), weight: .medium))
+                                        .foregroundColor(.white.opacity(0.42))
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.center)
+                                        .frame(width: 220)
+                                }
                             }
                         }
                     }
@@ -15390,7 +16279,7 @@ struct TvStreamCard: View, Equatable {
 
                 if showImportedBadges && badgePlacement == .bottom {
                     badgeRow
-                        .padding(.top, 4)
+                        .padding(.top, hasMiddleRow ? 4 : 0)
                 }
             }
             .padding(.horizontal, metrics.horizontalPadding)
@@ -15996,5 +16885,23 @@ enum DetailsCreditLine {
         case (.writer, true):
             return L10n.format("details_credit_writers", fallback: "Writers: %@", list)
         }
+    }
+}
+
+extension DetailsScreen {
+    static func seasonTitle(metaID: String, season: Int, seasonCount: Int) -> String {
+        // AniList titles name each tab after its AniList entry; the year is drawn apart.
+        if let label = AniListTitleIndex.tabLabel(metaID: metaID, season: season) {
+            return label.name
+        }
+        if AnimeSource.isAnimeTitleID(metaID) {
+            // AniList's entries aren't seasons.
+            return seasonCount > 1
+                ? L10n.format("details_part_format", fallback: "Part %d", season)
+                : L10n.string("tmdb_episodes_title", fallback: "Episodes")
+        }
+        return season <= 0
+            ? L10n.string("details_season_specials", fallback: "Specials")
+            : L10n.format("season_number_format", fallback: "Season %d", season)
     }
 }

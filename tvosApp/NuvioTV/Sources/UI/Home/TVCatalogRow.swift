@@ -95,6 +95,41 @@ final class TVScrollViewBox {
         heldUntil = 0
     }
 
+    /// Moves made through this box (`noteMove()`), so a move still waiting for the scroll view
+    /// knows whether another one was made meanwhile.
+    private(set) var moveCount = 0
+
+    /// A move was made.
+    func noteMove() {
+        moveCount &+= 1
+    }
+
+    /// Runs `move` now, and while it finds no scroll view (it returns false), again every
+    /// `interval` up to `retries` times: the scroll view is found once the content is in the
+    /// window, which can be just after it appears. A move made meanwhile ends the wait.
+    ///
+    /// A group's row the lazy stack built again asks, as it appears, to go back where it was
+    /// left. On the TV, a quick Up into it focused its first card before the scroll view was
+    /// found, and the row moved to that card. The waiting move then ran with its older place:
+    /// the focused card went off screen, tvOS dropped its focus, and nothing on the screen held
+    /// it.
+    @MainActor
+    func moveOnceFound(
+        retries: Int = 6,
+        interval: Duration = .milliseconds(30),
+        _ move: @escaping @MainActor () -> Bool
+    ) {
+        let askedAt = moveCount
+        guard !move() else { return }
+        Task { @MainActor in
+            for _ in 0..<retries {
+                try? await Task.sleep(for: interval)
+                guard moveCount == askedAt else { return }
+                if move() { return }
+            }
+        }
+    }
+
     private func observeForHold(_ scrollView: UIScrollView) {
         holdObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, change in
             guard let self, !self.isRestoringHeldOffset, let held = self.heldOffset else { return }
@@ -260,6 +295,10 @@ enum TVHomeCardIdentity {
         "\(rowID)\u{1}placeholder:\(index)"
     }
 
+    static func isPlaceholderKey(_ key: String) -> Bool {
+        key.contains("\u{1}placeholder:")
+    }
+
     static func uniqueTitles(_ items: [NuvioMeta]) -> [NuvioMeta] {
         var seen = Set<String>()
         return items.filter { seen.insert(titleID($0)).inserted }
@@ -299,6 +338,73 @@ enum TVHomeFocusRestoration {
     }
 }
 
+enum TVHomeFocusChangeDecision: Equatable {
+    case accept(clearingPending: Bool)
+    case deferPending(String)
+    case ignorePending
+}
+
+enum TVHomeInitialFocusResolution {
+    /// Resolves a focus key targeting an ephemeral loading placeholder to its
+    /// row's current real card once that row has finished loading. Returns `nil`
+    /// while the placeholder row itself is still active or no real card exists.
+    static func resolvedVanishedPlaceholderTarget(
+        from key: String,
+        rows: [TVHomeFocusRow],
+        preferredIndexForRow: (String) -> Int = { _ in 0 }
+    ) -> String? {
+        guard TVHomeCardIdentity.isPlaceholderKey(key) else { return nil }
+        let row = rows.filter { key.hasPrefix("\($0.id)\u{1}") }
+            .max { $0.id.count < $1.id.count }
+        guard let target = TVHomeFocusRestoration.target(
+            saved: key,
+            rows: rows,
+            preferredIndex: row.map { preferredIndexForRow($0.id) } ?? 0
+        ),
+        target != key,
+        !TVHomeCardIdentity.isPlaceholderKey(target) else {
+            return nil
+        }
+        return target
+    }
+
+    static func decideFocusChange(
+        newValue: String,
+        pendingInitialFocusCardKey: String?,
+        didPrepareInitialFocusViewport: Bool,
+        lastFocusedCardID: String?,
+        rows: [TVHomeFocusRow],
+        preferredIndexForRow: (String) -> Int = { _ in 0 }
+    ) -> TVHomeFocusChangeDecision {
+        if let pending = pendingInitialFocusCardKey {
+            if pending == newValue {
+                return .accept(clearingPending: true)
+            }
+            if resolvedVanishedPlaceholderTarget(
+                from: pending,
+                rows: rows,
+                preferredIndexForRow: preferredIndexForRow
+            ) == newValue {
+                return .accept(clearingPending: true)
+            }
+            return .ignorePending
+        }
+        if !didPrepareInitialFocusViewport,
+           let saved = lastFocusedCardID,
+           saved != newValue {
+            if resolvedVanishedPlaceholderTarget(
+                from: saved,
+                rows: rows,
+                preferredIndexForRow: preferredIndexForRow
+            ) == newValue {
+                return .accept(clearingPending: false)
+            }
+            return .deferPending(saved)
+        }
+        return .accept(clearingPending: false)
+    }
+}
+
 /// Which card may conclude an overlay return. While the one-card lock is
 /// held, only the restored card is an eligible focus target, so a neighbouring
 /// card that wins native focus during the return transition must never be
@@ -334,6 +440,41 @@ enum TVHomeOverlayFocusRestore {
         if hasCapturedRestoreCard { return true }
         guard visiblePresentationID > 0 else { return false }
         return restoredPresentationID != visiblePresentationID
+    }
+}
+
+/// Where focus goes on Home when Details or the player closes.
+enum TVHomeOverlayReturn: Equatable {
+    /// The hero's Play button, on the slide that was showing.
+    case gridHero
+    case card(String)
+    /// Nothing saved: focus goes where tvOS puts it.
+    case none
+
+    /// The card to give focus back to when Details or the player closes: the card passed in,
+    /// else the focused card, else the last card used. Nil when the grid hero opened it, since
+    /// the hero has no card.
+    static func savedCardID(
+        openedFromGridHero: Bool,
+        restoreCardID: String?,
+        focusedCardID: String?,
+        lastFocusedCardID: String?
+    ) -> String? {
+        guard !openedFromGridHero else { return nil }
+        return restoreCardID ?? focusedCardID ?? lastFocusedCardID
+    }
+
+    static func target(
+        openedFromGridHero: Bool,
+        overlayRestoreCardID: String?,
+        pendingCardID: String?,
+        lastFocusedCardID: String?
+    ) -> TVHomeOverlayReturn {
+        if openedFromGridHero { return .gridHero }
+        if let cardID = overlayRestoreCardID ?? pendingCardID ?? lastFocusedCardID {
+            return .card(cardID)
+        }
+        return .none
     }
 }
 
@@ -1148,6 +1289,7 @@ struct TVCatalogRow: View {
     ) -> Bool {
         guard let scrollView = scrollBox.scrollView else { return false }
         let target = TVScrollMove.clamped(CGPoint(x: x, y: scrollView.contentOffset.y), in: scrollView)
+        scrollBox.noteMove()
         // Held before the move, which would otherwise be put back to the last offset held.
         scrollBox.hold(target.x, for: Self.heldOffsetDuration)
         TVScrollMove.move(scrollView, to: target, animated: animated, duration: duration)
@@ -1164,13 +1306,7 @@ struct TVCatalogRow: View {
         animated: Bool = false,
         duration: TimeInterval = TVScrollMove.duration
     ) {
-        guard !moveRow(to: x, animated: animated, duration: duration) else { return }
-        Task { @MainActor in
-            for _ in 0..<6 {
-                try? await Task.sleep(for: .milliseconds(30))
-                if moveRow(to: x, animated: animated, duration: duration) { return }
-            }
-        }
+        scrollBox.moveOnceFound { moveRow(to: x, animated: animated, duration: duration) }
     }
 
     private func traceRowLayout(
@@ -1215,6 +1351,7 @@ enum TVContinueWatchingCardLabels {
             String(item.lastWatchedAt.timeIntervalSinceReferenceDate),
             item.isUpNext == true ? "u" : "",
             item.upNextSeedSeason.map(String.init) ?? "",
+            String(AppLocaleManager.shared.revision),
         ].joined(separator: "\u{1f}")
         let now = ProcessInfo.processInfo.systemUptime
         if let cached = cache[key], now - cached.at < lifetime {
@@ -1683,7 +1820,7 @@ struct TVHomeCatalogBrowseView: View {
                         .font(.system(size: 42, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1)
-                    Text("1 catalog")
+                    Text(L10n.string("collection_catalog_count_one", fallback: "1 catalog"))
                         .font(.system(size: 20, weight: .medium))
                         .foregroundColor(.white.opacity(0.55))
                 }
@@ -2276,12 +2413,14 @@ struct TVCollectionFolderCard: View {
 
     private var displayTitle: String {
         let t = folder.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? "Folder" : t
+        return t.isEmpty ? L10n.string("tvos_collection_folder_fallback", fallback: "Folder") : t
     }
 
     private var subtitle: String {
         let count = folder.sources.count
-        return count == 1 ? "1 catalog" : "\(count) catalogs"
+        return count == 1
+            ? L10n.string("collection_catalog_count_one", fallback: "1 catalog")
+            : L10n.format("collection_catalog_count_other", fallback: "%d catalogs", count)
     }
 
     private var cardCornerRadius: CGFloat {
